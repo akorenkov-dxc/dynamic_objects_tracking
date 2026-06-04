@@ -1,6 +1,6 @@
 import open3d as o3d
 import numpy as np
-import dynamic_object_removal
+from src.static_map import dynamic_object_removal
 from pathlib import Path
 from typing import Iterator, Tuple
 
@@ -16,8 +16,8 @@ def iter_input_dir(input_dir: str) -> Iterator[Tuple[str, np.ndarray]]:
 
 if __name__ == '__main__':
 
-    input_dir = "../data/00/pcd"
-    output_dir = "../data/00/res"
+    input_dir = "../../../data/00/pcd"
+    output_dir = "../../../data/00/res"
 
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)

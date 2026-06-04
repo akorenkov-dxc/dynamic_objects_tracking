@@ -1,5 +1,5 @@
 import unittest
-import objects
+from src.object_tracking import objects
 
 import numpy as np
 from scipy.spatial.distance import cdist
@@ -70,7 +70,7 @@ class ObjectsTestCase(unittest.TestCase):
 
     def test_UnionFind(self):
 
-        uf = objects.UnionFind([0,1,2,3,4,5, 6, 7, 8,9])
+        uf = objects.UnionFind([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
         self.add(uf, 0, 2)
         self.add(uf, 1, 8)
         self.add(uf, 2, 4)

@@ -1,5 +1,5 @@
-import open3d as o3d
 import numpy as np
+import open3d as o3d
 import matplotlib.pyplot as plt
 
 def get_colors(labels) -> o3d.utility.Vector3dVector:
@@ -12,8 +12,6 @@ def get_colors(labels) -> o3d.utility.Vector3dVector:
     return o3d.utility.Vector3dVector(colors)
 
 def build_global_cloud_motion(accumulator, groups, velocities, velocity_threshold=0.5):
-    import numpy as np
-    import open3d as o3d
 
     all_points = []
     all_colors = []
@@ -59,6 +57,7 @@ def build_global_cloud_motion(accumulator, groups, velocities, velocity_threshol
     return pcd
 
 def build_global_cloud(accumulator):
+
     all_points = []
     all_colors = []
 
@@ -111,7 +110,7 @@ def save_pcd(points, labels, path):
 
     o3d.io.write_point_cloud(path, pcd, write_ascii=True)
 
-def save_tst(accumulator):
+def save_txt(accumulator):
 
     all_points = []
     all_ids = []

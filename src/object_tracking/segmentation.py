@@ -2,8 +2,8 @@ import pathlib
 import numpy as np
 import open3d as o3d
 import dztimer
-import in_out_clouds as io
-import objects
+from uitls import io_clouds as io
+from src.object_tracking import objects
 
 from typing import Iterator, Tuple
 
@@ -97,7 +97,7 @@ def process_frame(point_cloud):
 
 if __name__ == '__main__':
 
-    parent_dir = "../data/00/"
+    parent_dir = "../../../data/00/"
     input_dir = parent_dir + "res/"
     output_dir = parent_dir + "seg/"
 
