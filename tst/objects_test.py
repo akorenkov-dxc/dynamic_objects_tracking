@@ -1,5 +1,5 @@
 import unittest
-import segmentation
+import objects
 
 import numpy as np
 from scipy.spatial.distance import cdist
@@ -8,7 +8,8 @@ class ClusterAccumulatorTest:
     def __init__(self):
         self.clusters = {}          # id → cluster
         self.next_id = 0
-        self.uf = segmentation.UnionFind([])
+        self.uf = objects.UnionFind([])
+        self.groups = {}
 
     def add_cluster(self, first_id):
         cid = self.next_id
@@ -37,6 +38,21 @@ class ClusterAccumulatorTest:
             if other_id == second_id:
                 self.uf.union(first_id, other_id)
 
+    def build_connected_components(self):
+
+        self.groups = {}
+
+        for cid in self.clusters:
+            root = self.uf.find(cid)
+            self.groups.setdefault(root, []).append(cid)
+
+    def get_objects(self):
+        if len(self.groups) == 0:
+            self.build_connected_components()
+        return self.groups
+
+
+
 class ObjectsTestCase(unittest.TestCase):
 
     def test_euclidian_distance(self):
@@ -54,7 +70,7 @@ class ObjectsTestCase(unittest.TestCase):
 
     def test_UnionFind(self):
 
-        uf = segmentation.UnionFind([0,1,2,3,4,5, 6, 7, 8,9])
+        uf = objects.UnionFind([0,1,2,3,4,5, 6, 7, 8,9])
         self.add(uf, 0, 2)
         self.add(uf, 1, 8)
         self.add(uf, 2, 4)
@@ -82,7 +98,7 @@ class ObjectsTestCase(unittest.TestCase):
         accumulator.add_clusters(8, 1)
         accumulator.add_clusters(9, 7)
 
-        objects = segmentation.build_connected_components(accumulator)
+        objects = accumulator.get_objects()
 
         print(objects)
         self.assertEqual(True, True)
@@ -101,7 +117,7 @@ class ObjectsTestCase(unittest.TestCase):
         accumulator.add_clusters(8, 1)
         accumulator.add_clusters(9, 4)
 
-        objects = segmentation.build_connected_components(accumulator)
+        objects = accumulator.get_objects()
 
         print(objects)
         self.assertEqual(True, True)
