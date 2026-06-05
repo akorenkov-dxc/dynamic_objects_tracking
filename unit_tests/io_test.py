@@ -1,13 +1,12 @@
 import unittest
 import numpy as np
-from uitls.io_clouds import save_txt_0
+from utils.io_clouds import save_txt_0, log_object
 from unit_tests.object_tracking_test import ClusterAccumulatorTest
 
 class IOTestCase(unittest.TestCase):
-    def test_something(self):
-        self.assertEqual(True, False)  # add assertion here
 
-    def test_save_txt(self):
+    def create_test_accumulator(self):
+
         accumulator = ClusterAccumulatorTest()
 
         points = np.array([
@@ -16,7 +15,7 @@ class IOTestCase(unittest.TestCase):
             [0, 1, 0]
         ])
 
-        accumulator.add_cluster(0, "000360", points)
+        accumulator.add_cluster("000360", points)
 
         points = np.array([
             [0, 0, 2],
@@ -25,7 +24,13 @@ class IOTestCase(unittest.TestCase):
             [0, 3, 0]
         ])
 
-        accumulator.add_cluster(1, "000360", points)
+        accumulator.add_cluster("000360", points)
+
+        return accumulator
+
+    def test_save_txt(self):
+
+        accumulator = self.create_test_accumulator()
 
         objects = accumulator.get_objects()
 
@@ -36,6 +41,20 @@ class IOTestCase(unittest.TestCase):
 
         print(points)
         print("scalar field: ", indexes)
+
+        self.assertEqual(True, True)
+
+    def test_log_object(self):
+
+        accumulator = self.create_test_accumulator()
+
+        objects = accumulator.get_objects()
+
+        print(objects)
+
+        object_id = 1
+
+        log_object(accumulator, object_id)
 
         self.assertEqual(True, True)
 

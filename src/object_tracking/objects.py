@@ -1,5 +1,9 @@
 import numpy as np
+import logging
+
 from scipy.spatial.distance import cdist
+
+logger = logging.getLogger("pipeline")
 
 class UnionFind:
     def __init__(self, items):
@@ -21,12 +25,13 @@ class ClusterAccumulator:
         self.next_id = 0
         self.uf = UnionFind([])
         self.objects = {}
+        logger.info("ClusterAccumulator created")
 
     def cluster_distance_min(self, A, B):
         dists = cdist(A, B)
         return dists.min()
 
-    def add_cluster(self, points, frame_id):
+    def add_cluster(self, frame_id, points):
 
         current_id = self.next_id
         self.next_id += 1
@@ -35,7 +40,7 @@ class ClusterAccumulator:
 
         self.clusters[current_id] = {
             "id": current_id,
-            "frame": frame_id,
+            "frame_id": frame_id,
             "points": points,
             "centroid": centroid
         }
@@ -76,7 +81,22 @@ class ClusterAccumulator:
             if label == -1:
                 continue
             cluster_pts = points[labels == label]
-            self.add_cluster(cluster_pts, frame_id)
+            self.add_cluster(frame_id, cluster_pts)
+
+    def get_object(self, object_id):
+
+        if len(self.objects) == 0:
+            self.build_connected_components()
+
+        if object_id in self.objects:
+            object = self.objects[object_id]
+        else:
+            object = None
+
+        return object
+
+
+
 
 # m/sec
 def compute_velocity(positions, dt = 0.05):
@@ -119,3 +139,12 @@ def compute_velocities(accumulator):
         return None
 
     return velocities
+
+class Object:
+
+    def __init__(self, id = -1, frame_id = -1, points = None, centroid = None, clusters = None):
+        self.id = id
+        self.frame_id = frame_id
+        self.points = points
+        self.centroid = centroid
+        self.clusters = clusters

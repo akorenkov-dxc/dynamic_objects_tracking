@@ -2,10 +2,13 @@ import pathlib
 import numpy as np
 import open3d as o3d
 import dztimer
-from uitls import io_clouds as io
-from src.object_tracking import objects
 
 from typing import Iterator, Tuple
+from utils import io_clouds as io
+from src.object_tracking.objects import ClusterAccumulator
+from utils.logger_config import setup_logger
+
+logger = setup_logger()
 
 timer = dztimer.Timing()
 
@@ -35,8 +38,6 @@ def filter_clusters(points, labels, min_points=50):
         return np.empty((0, 3), dtype=points.dtype)
 
     return np.vstack(filtered_points)
-
-import numpy as np
 
 def filter_clusters_keep_labels(points, labels, min_points=50):
     """
@@ -76,7 +77,6 @@ def filter_clusters_keep_labels(points, labels, min_points=50):
     return filtered_points, filtered_labels
 
 
-
 def process_frame(point_cloud):
 
     timer[2][0].start("To np array")
@@ -93,27 +93,19 @@ def process_frame(point_cloud):
 
     return filtered_points, filtered_labels
 
-
-
-if __name__ == '__main__':
-
-    parent_dir = "../../../data/00/"
-    input_dir = parent_dir + "res/"
-    output_dir = parent_dir + "seg/"
+def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = ""):
 
     output_path = pathlib.Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
 
-    print(output_path.resolve())
-
-    accumulator = objects.ClusterAccumulator()
+    accumulator = ClusterAccumulator()
 
     timer[0].start("Object detection")
 
     for idx, (stem, points) in enumerate(iter_input_dir(input_dir)):
 
         filename = stem + ".pcd"
-        print("processed = ", filename)
+        logger.info("processed " + filename)
 
         timer[1].start("Reading")
         input_path = pathlib.Path(input_dir + filename)
@@ -145,7 +137,7 @@ if __name__ == '__main__':
 
     timer[7].start("Save Global Map")
     o3d.io.write_point_cloud(parent_dir + "global_map.pcd", global_pcd, write_ascii=True)
-    print("Saved:", "global_map")
+    logger.info("global_map saved")
     timer[7].stop()
 
     timer[8].start("Save Test Map")
@@ -154,3 +146,15 @@ if __name__ == '__main__':
 
     timer[0].stop()
     timer.print(title="Total", random_colors=True)
+
+if __name__ == '__main__':
+    logger.info("Main started")
+
+    logger.debug("Main started! hello")
+
+    parent_dir = "../../../data/00/"
+    input_dir = parent_dir + "res/"
+    output_dir = parent_dir + "seg/"
+
+    process_frames(parent_dir, input_dir, output_dir)
+    logger.info("Main finished")

@@ -1,9 +1,10 @@
 import pathlib
+import logging
 import numpy as np
 import open3d as o3d
 import matplotlib.pyplot as plt
-from fontTools.misc.cython import returns
 
+logger = logging.getLogger("pipeline")
 
 def get_colors(labels) -> o3d.utility.Vector3dVector:
     # get colors per cluster
@@ -146,7 +147,7 @@ def save_txt_0(accumulator, output_dir = ""):
         with open(filename, "a") as f:
             for coord, scalar in zip(pts, ids):
                 line = f"{coord[0]} {coord[1]} {coord[2]} {scalar}\n"
-                print(line)
+                #print(line)
                 f.write(line)
 
     coordinates = np.vstack(all_points).tolist()
@@ -181,5 +182,19 @@ def save_global_map_txt(accumulator, output_dir =""):
 
                 for coord, scalar in zip(pts, ids):
                     line = f"{coord[0]} {coord[1]} {coord[2]} {scalar}\n"
-                    print(line)
                     f.write(line)
+
+def log_object(accumulator, object_id):
+
+    print(" object_id = ", object_id)
+
+    if object_id not in accumulator.objects.keys():
+        logger.warning(f"Object {object_id} not found")
+        return
+
+    logger.info(f"Centroids for object {object_id}:")
+
+    object = accumulator.get_object(object_id)
+
+    print("object = " , object)
+

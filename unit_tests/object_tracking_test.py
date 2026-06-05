@@ -1,24 +1,20 @@
 import unittest
 from src.object_tracking import objects
+from src.object_tracking.objects import ClusterAccumulator
 
 import numpy as np
 from scipy.spatial.distance import cdist
 
-class ClusterAccumulatorTest:
-    def __init__(self):
-        self.clusters = {}          # id → cluster
-        self.next_id = 0
-        self.uf = objects.UnionFind([])
-        self.groups = {}
+class ClusterAccumulatorTest(ClusterAccumulator):
 
-    def add_cluster(self, first_id, frame_id = None, points = None):
+    def add_cluster_test(self, first_id, frame_id = None, points = None):
         cid = self.next_id
         self.next_id += 1
 
-        if len(points) != 0:
-            centroid = points.mean(axis=0)
-        else:
+        if points is None:
             centroid = None
+        else:
+            centroid = points.mean(axis=0)
 
         self.clusters[cid] = {
             "id": first_id,
@@ -29,7 +25,7 @@ class ClusterAccumulatorTest:
 
         self.uf.parent[first_id] = first_id
 
-    def add_clusters(self, first_id, second_id):
+    def add_cluster_pair_test(self, first_id, second_id):
         cid = self.next_id
         self.next_id += 1
 
@@ -48,20 +44,6 @@ class ClusterAccumulatorTest:
                 continue
             if other_id == second_id:
                 self.uf.union(first_id, other_id)
-
-    def build_connected_components(self):
-
-        self.groups = {}
-
-        for cid in self.clusters:
-            root = self.uf.find(cid)
-            self.groups.setdefault(root, []).append(cid)
-
-    def get_objects(self):
-        if len(self.groups) == 0:
-            self.build_connected_components()
-        return self.groups
-
 
 
 class ObjectsTestCase(unittest.TestCase):
@@ -98,16 +80,16 @@ class ObjectsTestCase(unittest.TestCase):
     def test_class_ClusterAccumulatorTest_1(self):
 
         accumulator = ClusterAccumulatorTest()
-        accumulator.add_cluster(0)
-        accumulator.add_cluster(1)
-        accumulator.add_clusters(2, 0)
-        accumulator.add_cluster(3)
-        accumulator.add_cluster(4)
-        accumulator.add_clusters(5, 4)
-        accumulator.add_clusters(6, 2)
-        accumulator.add_clusters(7, 4)
-        accumulator.add_clusters(8, 1)
-        accumulator.add_clusters(9, 7)
+        accumulator.add_cluster_test(0)
+        accumulator.add_cluster_test(1)
+        accumulator.add_cluster_pair_test(2, 0)
+        accumulator.add_cluster_test(3)
+        accumulator.add_cluster_test(4)
+        accumulator.add_cluster_pair_test(5, 4)
+        accumulator.add_cluster_pair_test(6, 2)
+        accumulator.add_cluster_pair_test(7, 4)
+        accumulator.add_cluster_pair_test(8, 1)
+        accumulator.add_cluster_pair_test(9, 7)
 
         objects = accumulator.get_objects()
 
@@ -117,22 +99,27 @@ class ObjectsTestCase(unittest.TestCase):
     def test_class_ClusterAccumulatorTest_2(self):
 
         accumulator = ClusterAccumulatorTest()
-        accumulator.add_cluster(0)
-        accumulator.add_cluster(1)
-        accumulator.add_clusters(2, 0)
-        accumulator.add_cluster(3)
-        accumulator.add_cluster(4)
-        accumulator.add_clusters(5, 4)
-        accumulator.add_clusters(6, 0)
-        accumulator.add_clusters(7, 4)
-        accumulator.add_clusters(8, 1)
-        accumulator.add_clusters(9, 4)
+        accumulator.add_cluster_test(0)
+        accumulator.add_cluster_test(1)
+        accumulator.add_cluster_pair_test(2, 0)
+        accumulator.add_cluster_test(3)
+        accumulator.add_cluster_test(4)
+        accumulator.add_cluster_pair_test(5, 4)
+        accumulator.add_cluster_pair_test(6, 0)
+        accumulator.add_cluster_pair_test(7, 4)
+        accumulator.add_cluster_pair_test(8, 1)
+        accumulator.add_cluster_pair_test(9, 4)
 
         objects = accumulator.get_objects()
 
-        print(objects)
-        self.assertEqual(True, True)
+        print("objects = ", objects)
 
+        object_id = 4
+        object = accumulator.objects[object_id]
+
+        print("object object_id = ", object_id, " -> ", object)
+
+        self.assertEqual(True, True)
 
 if __name__ == '__main__':
     unittest.main()
