@@ -1,5 +1,6 @@
 import unittest
-from uitls.io_clouds import save_txt
+import numpy as np
+from uitls.io_clouds import save_txt_0
 from unit_tests.object_tracking_test import ClusterAccumulatorTest
 
 class IOTestCase(unittest.TestCase):
@@ -8,25 +9,33 @@ class IOTestCase(unittest.TestCase):
 
     def test_save_txt(self):
         accumulator = ClusterAccumulatorTest()
-        accumulator.add_cluster(0)
-        accumulator.add_cluster(1)
-        accumulator.add_clusters(2, 0)
-        accumulator.add_cluster(3)
-        accumulator.add_cluster(4)
-        accumulator.add_clusters(5, 4)
-        accumulator.add_clusters(6, 0)
-        accumulator.add_clusters(7, 4)
-        accumulator.add_clusters(8, 1)
-        accumulator.add_clusters(9, 4)
+
+        points = np.array([
+            [0, 0, 1],
+            [1, 0, 0],
+            [0, 1, 0]
+        ])
+
+        accumulator.add_cluster(0, "000360", points)
+
+        points = np.array([
+            [0, 0, 2],
+            [2, 0, 0],
+            [0, 2, 0],
+            [0, 3, 0]
+        ])
+
+        accumulator.add_cluster(1, "000360", points)
 
         objects = accumulator.get_objects()
 
         print(objects)
 
-        points, indexes = save_txt(accumulator)
+        parent_dir = "../data/00"
+        points, indexes = save_txt_0(accumulator, parent_dir)
 
         print(points)
-        print(indexes)
+        print("scalar field: ", indexes)
 
         self.assertEqual(True, True)
 

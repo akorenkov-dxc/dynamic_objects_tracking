@@ -1,6 +1,9 @@
+import pathlib
 import numpy as np
 import open3d as o3d
 import matplotlib.pyplot as plt
+from fontTools.misc.cython import returns
+
 
 def get_colors(labels) -> o3d.utility.Vector3dVector:
     # get colors per cluster
@@ -110,7 +113,13 @@ def save_pcd(points, labels, path):
 
     o3d.io.write_point_cloud(path, pcd, write_ascii=True)
 
-def save_txt(accumulator):
+def save_txt_0(accumulator, output_dir = ""):
+
+    output_path = pathlib.Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+    filename = output_dir + "/global_map.txt"
+
+    #print(output_path.resolve())
 
     all_points = []
     all_ids = []
@@ -134,4 +143,43 @@ def save_txt(accumulator):
             ids = np.repeat(object_id, len(pts), axis=0)
             all_ids.append(ids)
 
-    return all_points, all_ids
+        with open(filename, "a") as f:
+            for coord, scalar in zip(pts, ids):
+                line = f"{coord[0]} {coord[1]} {coord[2]} {scalar}\n"
+                print(line)
+                f.write(line)
+
+    coordinates = np.vstack(all_points).tolist()
+
+    scalar_field = np.concatenate(all_ids).tolist()
+
+    return coordinates, scalar_field
+
+def save_global_map_txt(accumulator, output_dir =""):
+
+    output_path = pathlib.Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+    filename = output_dir + "/global_map.txt"
+
+    objects = accumulator.get_objects()
+
+    with open(filename, "a") as f:
+
+        for object_id, (_, cluster_ids) in enumerate(objects.items()):
+
+            for cid in cluster_ids:
+                if cid not in accumulator.clusters:
+                    continue
+
+                cluster = accumulator.clusters[cid]
+                pts = cluster.get("points")
+
+                if pts is None or len(pts) == 0:
+                    continue
+
+                ids = np.repeat(object_id, len(pts), axis=0)
+
+                for coord, scalar in zip(pts, ids):
+                    line = f"{coord[0]} {coord[1]} {coord[2]} {scalar}\n"
+                    print(line)
+                    f.write(line)

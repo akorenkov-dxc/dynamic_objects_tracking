@@ -104,6 +104,8 @@ if __name__ == '__main__':
     output_path = pathlib.Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
 
+    print(output_path.resolve())
+
     accumulator = objects.ClusterAccumulator()
 
     timer[0].start("Object detection")
@@ -145,6 +147,10 @@ if __name__ == '__main__':
     o3d.io.write_point_cloud(parent_dir + "global_map.pcd", global_pcd, write_ascii=True)
     print("Saved:", "global_map")
     timer[7].stop()
+
+    timer[8].start("Save Test Map")
+    io.save_global_map_txt(accumulator, parent_dir)
+    timer[8].stop()
 
     timer[0].stop()
     timer.print(title="Total", random_colors=True)

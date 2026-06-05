@@ -16,8 +16,9 @@ def iter_input_dir(input_dir: str) -> Iterator[Tuple[str, np.ndarray]]:
 
 if __name__ == '__main__':
 
-    input_dir = "../../../data/00/pcd"
-    output_dir = "../../../data/00/res"
+    parent_dir = "../../../data/00/"
+    input_dir = parent_dir + "pcd"
+    output_dir = parent_dir + "res"
 
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
@@ -54,9 +55,9 @@ if __name__ == '__main__':
         static_map += static_pcd
         dynamic_map += dynamic_pcd
 
-    o3d.io.write_point_cloud(Path(output_dir + "/" + "mixed_map.pcd"), mixed_map, write_ascii=True)
-    o3d.io.write_point_cloud(Path(output_dir + "/" + "static_map.pcd"), static_map, write_ascii=True)
-    o3d.io.write_point_cloud(Path(output_dir + "/" + "dynamic_map.pcd"), dynamic_map, write_ascii=True)
+    o3d.io.write_point_cloud(Path(parent_dir + "/" + "mixed_map.pcd"), mixed_map, write_ascii=True)
+    o3d.io.write_point_cloud(Path(parent_dir + "/" + "static_map.pcd"), static_map, write_ascii=True)
+    o3d.io.write_point_cloud(Path(parent_dir + "/" + "dynamic_map.pcd"), dynamic_map, write_ascii=True)
 
     dynamic_object_removal.timer.stop()
     dynamic_object_removal.timer.print(title="Total", random_colors=True)

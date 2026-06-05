@@ -11,12 +11,20 @@ class ClusterAccumulatorTest:
         self.uf = objects.UnionFind([])
         self.groups = {}
 
-    def add_cluster(self, first_id):
+    def add_cluster(self, first_id, frame_id = None, points = None):
         cid = self.next_id
         self.next_id += 1
 
+        if len(points) != 0:
+            centroid = points.mean(axis=0)
+        else:
+            centroid = None
+
         self.clusters[cid] = {
-            "first_id": first_id
+            "id": first_id,
+            "frame": frame_id,
+            "points": points,
+            "centroid": centroid
         }
 
         self.uf.parent[first_id] = first_id
@@ -26,7 +34,10 @@ class ClusterAccumulatorTest:
         self.next_id += 1
 
         self.clusters[cid] = {
-            "first_id": first_id
+            "id": first_id,
+            "frame": None,
+            "points": None,
+            "centroid": None
         }
 
         self.uf.parent[first_id] = first_id
