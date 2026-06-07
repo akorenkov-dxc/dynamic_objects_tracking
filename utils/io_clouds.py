@@ -4,6 +4,8 @@ import numpy as np
 import open3d as o3d
 import matplotlib.pyplot as plt
 
+from object_tracking.objects import compute_velocity
+
 logger = logging.getLogger("pipeline")
 
 def get_colors(labels) -> o3d.utility.Vector3dVector:
@@ -60,6 +62,21 @@ def build_global_cloud_motion(accumulator, groups, velocities, velocity_threshol
 
     return pcd
 
+def save_pcd(points, labels, path):
+    # Create Open3D point cloud
+    pcd = o3d.geometry.PointCloud()
+    pcd.points = o3d.utility.Vector3dVector(points)
+
+    # Assign colors
+    pcd.colors = get_colors(labels)
+
+    # =========================
+    # Save as ASCII PCD
+    # =========================
+
+    o3d.io.write_point_cloud(path, pcd, write_ascii=True)
+
+
 def build_global_cloud(accumulator):
 
     all_points = []
@@ -70,7 +87,7 @@ def build_global_cloud(accumulator):
     for i, (_, cluster_ids) in enumerate(groups.items()):
 
         # deterministic color per component
-        rng = np.random.default_rng(seed=i)
+        rng = np.random.default_rng(seed=cluster_ids)
         color = rng.random(3)
 
         for cid in cluster_ids:
@@ -100,34 +117,20 @@ def build_global_cloud(accumulator):
 
     return pcd
 
-def save_pcd(points, labels, path):
-    # Create Open3D point cloud
-    pcd = o3d.geometry.PointCloud()
-    pcd.points = o3d.utility.Vector3dVector(points)
-
-    # Assign colors
-    pcd.colors = get_colors(labels)
-
-    # =========================
-    # Save as ASCII PCD
-    # =========================
-
-    o3d.io.write_point_cloud(path, pcd, write_ascii=True)
-
-def save_txt_0(accumulator, output_dir = ""):
+def save_global_map_txt(accumulator, output_dir =""):
 
     output_path = pathlib.Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
-    filename = output_dir + "/global_map.txt"
 
-    #print(output_path.resolve())
+    #parent_dir = "../../../data/00/"
+    filename = output_dir + "/global_map.txt"
 
     all_points = []
     all_ids = []
 
     objects = accumulator.get_objects()
 
-    for object_id, (_, cluster_ids) in enumerate(objects.items()):
+    for i, (id, cluster_ids) in enumerate(objects.items()):
 
         for cid in cluster_ids:
             if cid not in accumulator.clusters:
@@ -141,32 +144,33 @@ def save_txt_0(accumulator, output_dir = ""):
 
             all_points.append(pts)
 
-            ids = np.repeat(object_id, len(pts), axis=0)
+            ids = np.repeat([i], len(pts), axis=0)
             all_ids.append(ids)
 
-        with open(filename, "a") as f:
-            for coord, scalar in zip(pts, ids):
-                line = f"{coord[0]} {coord[1]} {coord[2]} {scalar}\n"
-                #print(line)
-                f.write(line)
+    points = np.vstack(all_points)
+    print(all_ids)
+    ids = np.concatenate(all_ids)
 
-    coordinates = np.vstack(all_points).tolist()
+    with open(filename, "w") as f:
 
-    scalar_field = np.concatenate(all_ids).tolist()
+        for coord, scalar in zip(points, ids):
+            line = f"{coord[0]} {coord[1]} {coord[2]} {scalar}\n"
+            f.write(line)
 
-    return coordinates, scalar_field
 
-def save_global_map_txt(accumulator, output_dir =""):
+def save_global_map_txt_0(accumulator, output_dir =""):
 
     output_path = pathlib.Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
+
+    #parent_dir = "../../../data/00/"
     filename = output_dir + "/global_map.txt"
 
     objects = accumulator.get_objects()
 
     with open(filename, "a") as f:
 
-        for object_id, (_, cluster_ids) in enumerate(objects.items()):
+        for object_id, (x, cluster_ids) in enumerate(objects.items()):
 
             for cid in cluster_ids:
                 if cid not in accumulator.clusters:
@@ -178,11 +182,25 @@ def save_global_map_txt(accumulator, output_dir =""):
                 if pts is None or len(pts) == 0:
                     continue
 
-                ids = np.repeat(object_id, len(pts), axis=0)
+                ids = np.repeat(x, len(pts), axis=0)
 
                 for coord, scalar in zip(pts, ids):
                     line = f"{coord[0]} {coord[1]} {coord[2]} {scalar}\n"
                     f.write(line)
+
+def log_objects(accumulator):
+
+    objects = accumulator.get_objects()
+
+    for object_id, (x, cluster_ids) in enumerate(objects.items()):
+
+        for cid in cluster_ids:
+            cluster = accumulator.clusters[cid]
+            id = cluster.get("id")
+            frame = cluster.get("frame_id")
+            centroid  = cluster.get("centroid")
+            logger.debug(f"Object {object_id} {x}: cid = {cid} frame = {frame} id = {id} centroid = {centroid} ")
+
 
 def log_object(accumulator, object_id):
 
@@ -197,4 +215,19 @@ def log_object(accumulator, object_id):
     object = accumulator.get_object(object_id)
 
     print("object = " , object)
+
+    centroids = accumulator.get_object_centroids(object_id)
+
+    velocity = compute_velocity(centroids)
+
+    print("velocity = ", velocity)
+
+    print("centroids = ", centroids)
+
+    logger.info("object = " + str(object_id))
+    logger.info("velocity = " + str(velocity))
+
+    for centroid in centroids:
+        logger.info(str(centroid))
+
 

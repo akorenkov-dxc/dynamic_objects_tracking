@@ -55,7 +55,7 @@ class ClusterAccumulator:
                 continue
 
             distance = self.cluster_distance_min(points, other["points"])
-            if distance < min_distance:
+            if distance < min_distance: # and other["frame_id"] != frame_id:
                 min_distance_id = other_id
                 min_distance = distance
 
@@ -95,6 +95,16 @@ class ClusterAccumulator:
 
         return object
 
+    def get_object_centroids(self, object_id):
+
+        object = self.get_object(object_id)
+
+        centroids = np.array([
+            self.clusters[cid]["centroid"]
+            for cid in object
+        ])
+
+        return centroids
 
 
 
@@ -106,7 +116,7 @@ def compute_velocity(positions, dt = 0.05):
     # velocity vectors
     velocities = diffs / dt              # shape: (T-1, 3)
 
-    velocity = np.median(velocities, axis=0)
+    velocity = np.mean(velocities, axis=0)
 
     return velocity
 

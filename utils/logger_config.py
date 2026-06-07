@@ -1,6 +1,7 @@
 import logging
 
 LOG_FILE_NAME = "../../../data/00/pipeline.log"
+#LOG_FILE_NAME = "pipeline.log"
 
 def setup_console_logger():
     logger = logging.getLogger("console_logger")
@@ -20,7 +21,7 @@ def setup_console_logger():
 
     return logger
 
-def setup_file_logger():
+def setup_file_logger(log_file_name="unit_test.log"):
     logger = logging.getLogger("file_logger")
     logger.setLevel(logging.INFO)
 

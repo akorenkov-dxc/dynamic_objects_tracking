@@ -5,7 +5,7 @@ import dztimer
 
 from typing import Iterator, Tuple
 from utils import io_clouds as io
-from src.object_tracking.objects import ClusterAccumulator
+from src.object_tracking.objects import ClusterAccumulator, compute_velocities
 from utils.logger_config import setup_logger
 
 logger = setup_logger()
@@ -131,7 +131,9 @@ def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = 
 
     timer[6].start("Build Global Map")
     global_pcd = io.build_global_cloud(accumulator)
-    # velocities = compute_velocities(accumulator, objects)
+    io.log_objects(accumulator)
+    #velocities = compute_velocities(accumulator)
+    #io.log_motion(accumulator)
     # global_pcd = build_global_cloud_motion(accumulator, objects, velocities)
     timer[6].stop()
 
