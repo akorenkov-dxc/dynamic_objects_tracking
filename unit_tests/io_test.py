@@ -2,7 +2,7 @@ import unittest
 import numpy as np
 from utils.io_clouds import save_txt_0, log_object
 from unit_tests.object_tracking_test import ClusterAccumulatorTest
-from src.object_tracking.objects import ClusterAccumulator
+from src.object_tracking.objects import ObjectsAccumulator
 from utils.logger_config import setup_console_logger
 
 logger = setup_console_logger()
@@ -24,7 +24,7 @@ def prepare_accumulator(threshold = 1.0):
         3, 3, 3, 3,
         4, 4, 4, 4])
 
-    accumulator = ClusterAccumulator(threshold)
+    accumulator = ObjectsAccumulator(threshold)
     accumulator.accumulate(points, labels, "000360")
 
     accumulator.build_connected_components()

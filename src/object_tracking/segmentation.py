@@ -5,7 +5,7 @@ import dztimer
 
 from typing import Iterator, Tuple
 from utils import io_clouds as io
-from src.object_tracking.objects import ClusterAccumulator, compute_velocities
+from src.object_tracking.objects import ObjectsAccumulator
 from utils.logger_config import setup_logger
 
 logger = setup_logger()
@@ -22,36 +22,8 @@ def iter_input_dir(input_dir: str) -> Iterator[Tuple[str, np.ndarray]]:
         points = np.asarray(pcd.points)
         yield stem, points
 
-def filter_clusters(points, labels, min_points=50):
-    filtered_points = []
 
-    for label in np.unique(labels):
-        if label == -1:
-            continue  # skip noise
-
-        cluster = points[labels == label]
-
-        if len(cluster) < min_points:
-            filtered_points.append(cluster)
-
-    if len(filtered_points) == 0:
-        return np.empty((0, 3), dtype=points.dtype)
-
-    return np.vstack(filtered_points)
-
-def filter_clusters_keep_labels(points, labels, min_points=50):
-    """
-    Keep only clusters with less than min_points points.
-    Preserves labels alignment with points.
-
-    Args:
-        points: (N,3) array
-        labels: (N,) cluster labels
-        min_points: threshold
-
-    Returns:
-        filtered_points, filtered_labels
-    """
+def filter_clusters_keep_labels(points, labels, min_points=30):
 
     # Count points per cluster
     unique_labels, counts = np.unique(labels, return_counts=True)
@@ -77,7 +49,7 @@ def filter_clusters_keep_labels(points, labels, min_points=50):
     return filtered_points, filtered_labels
 
 
-def process_frame(point_cloud):
+def process_frame(point_cloud, frame_id):
 
     timer[2][0].start("To np array")
     points = np.asarray(point_cloud.points)
@@ -91,14 +63,16 @@ def process_frame(point_cloud):
     filtered_points, filtered_labels = filter_clusters_keep_labels(points, labels, min_points=150)
     timer[2][2].stop()
 
-    return filtered_points, filtered_labels
+    frame_ids = [frame_id] * len(filtered_labels)
+
+    return filtered_points, filtered_labels, frame_ids
 
 def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = ""):
 
     output_path = pathlib.Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
 
-    accumulator = ClusterAccumulator()
+    accumulator = ObjectsAccumulator()
 
     timer[0].start("Object detection")
 
@@ -113,11 +87,11 @@ def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = 
         timer[1].stop()
 
         timer[2].start("Segmentation")
-        points, labels = process_frame(input_pcd)
+        points, labels, frame_id = process_frame(input_pcd, str(stem))
         timer[2].stop()
 
         timer[3].start("Accumulator")
-        accumulator.accumulate(points, labels, stem)
+        accumulator.add_frame(points, frame_id)
         timer[3].stop()
 
         timer[5].start("Save")
@@ -126,34 +100,33 @@ def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = 
         timer[5].stop()
 
     timer[4].start("Build Connected Components")
-    objects = accumulator.get_objects()
+    accumulator.build_objects()
     timer[4].stop()
 
     timer[6].start("Build Global Map")
-    global_pcd = io.build_global_cloud(accumulator)
-    io.log_objects(accumulator)
-    #velocities = compute_velocities(accumulator)
-    #io.log_motion(accumulator)
-    # global_pcd = build_global_cloud_motion(accumulator, objects, velocities)
+    global_pcd = io.create_colored_point_cloud(accumulator.points, accumulator.labels)
     timer[6].stop()
 
     timer[7].start("Save Global Map")
     o3d.io.write_point_cloud(parent_dir + "global_map.pcd", global_pcd, write_ascii=True)
-    logger.info("global_map saved")
+    logger.info("global_map.pcd saved")
     timer[7].stop()
 
-    timer[8].start("Save Test Map")
+    timer[8].start("Save test map")
     io.save_global_map_txt(accumulator, parent_dir)
+    logger.info("global_map.txt saved")
     timer[8].stop()
 
+    timer[9].start("Compute velocities")
+    accumulator.compute_velocities()
+    timer[9].stop()
 
-    object_id1 = 48
-    object_id2 = 52
-    io.log_object(accumulator, object_id1)
-    io.log_object(accumulator, object_id2)
-    io.log_objects_min_distance(accumulator, object_id1, object_id2)
+    timer[10].start("Save motion map")
 
-    #io.log_object_distances(accumulator)
+    global_motion_pcd = io.build_global_cloud_motion(accumulator)
+    o3d.io.write_point_cloud(parent_dir + "global_motion.pcd", global_motion_pcd, write_ascii=True)
+    logger.info("global_motion.pcd saved")
+    timer[10].stop()
 
     timer[0].stop()
     timer.print(title="Total", random_colors=True)

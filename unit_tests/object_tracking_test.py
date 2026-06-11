@@ -1,11 +1,11 @@
 import unittest
 from src.object_tracking import objects
-from src.object_tracking.objects import ClusterAccumulator, compute_velocity
+from src.object_tracking.objects import ObjectsAccumulator, compute_velocity
 
 import numpy as np
 from scipy.spatial.distance import cdist
 
-class ClusterAccumulatorTest(ClusterAccumulator):
+class ClusterAccumulatorTest(ObjectsAccumulator):
 
     def add_cluster_test(self, first_id, frame_id = None, points = None):
         cid = self.next_id
@@ -62,7 +62,7 @@ def prepare_accumulator(threshold = 1.0):
         3, 3, 3, 3,
         4, 4, 4, 4])
 
-    accumulator = ClusterAccumulator(threshold)
+    accumulator = ObjectsAccumulator(threshold)
     accumulator.accumulate(points, labels, "000360")
 
     accumulator.build_connected_components()
@@ -86,7 +86,7 @@ def prepare_accumulator_1(threshold = 1.0):
         3, 3, 3, 3,
         2, 2, 2, 2])
 
-    accumulator = ClusterAccumulator(threshold)
+    accumulator = ObjectsAccumulator(threshold)
     accumulator.accumulate(points, labels, "000360")
 
     accumulator.build_connected_components()
@@ -110,7 +110,7 @@ def prepare_accumulator_2(threshold = 1.0):
         5, 5, 5, 5,
         6, 6, 6, 6])
 
-    accumulator = ClusterAccumulator(threshold)
+    accumulator = ObjectsAccumulator(threshold)
     accumulator.accumulate(points, labels, "000360")
 
     accumulator.build_connected_components()
@@ -134,7 +134,7 @@ def prepare_accumulator_3(threshold = 1.0):
         3, 3, 3, 3,
         6, 6, 6, 6])
 
-    accumulator = ClusterAccumulator(threshold)
+    accumulator = ObjectsAccumulator(threshold)
     accumulator.accumulate(points, labels, "000360")
 
     accumulator.build_connected_components()
@@ -165,7 +165,7 @@ def prepare_accumulator_4(threshold = 1.0):
         1
         ])
 
-    accumulator = ClusterAccumulator(threshold)
+    accumulator = ObjectsAccumulator(threshold)
     accumulator.accumulate(points, labels, "000360")
 
     accumulator.build_connected_components()
@@ -196,7 +196,7 @@ def prepare_accumulator_5(threshold = 1.0):
         1
         ])
 
-    accumulator = ClusterAccumulator(threshold)
+    accumulator = ObjectsAccumulator(threshold)
     accumulator.accumulate(points, labels, "000360")
 
     accumulator.build_connected_components()
