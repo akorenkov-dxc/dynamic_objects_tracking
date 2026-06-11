@@ -31,6 +31,10 @@ class ClusterAccumulator:
         dists = cdist(A, B)
         return dists.min()
 
+    def cluster_distance(self, c1, c2):
+        dist = np.linalg.norm(c1 - c2)
+        return dist
+
     def add_cluster(self, frame_id, points):
 
         current_id = self.next_id
@@ -54,8 +58,9 @@ class ClusterAccumulator:
             if other_id == current_id:
                 continue
 
-            distance = self.cluster_distance_min(points, other["points"])
-            if distance < min_distance: # and other["frame_id"] != frame_id:
+            #distance = self.cluster_distance_min(points, other["points"])
+            distance = self.cluster_distance(centroid, other["centroid"])
+            if distance < min_distance and other["frame_id"] != frame_id:
                 min_distance_id = other_id
                 min_distance = distance
 

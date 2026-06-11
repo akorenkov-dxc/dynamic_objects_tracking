@@ -146,6 +146,8 @@ def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = 
     io.save_global_map_txt(accumulator, parent_dir)
     timer[8].stop()
 
+    io.log_object(accumulator, 53)
+
     timer[0].stop()
     timer.print(title="Total", random_colors=True)
 

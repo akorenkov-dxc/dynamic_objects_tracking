@@ -214,15 +214,27 @@ def log_object(accumulator, object_id):
 
     object = accumulator.get_object(object_id)
 
-    print("object = " , object)
+    logger.info("object = " + str(object))
 
     centroids = accumulator.get_object_centroids(object_id)
 
-    velocity = compute_velocity(centroids)
+    logger.info("centroids = " + str(centroids))
 
-    print("velocity = ", velocity)
+    #velocity = compute_velocity(centroids)
 
-    print("centroids = ", centroids)
+    # differences between consecutive positions
+    diffs = np.diff(centroids, axis=0)   # shape: (T-1, 3)
+
+    logger.info("diffs = " + str(diffs))
+
+    # velocity vectors
+    velocities = diffs / 0.05              # shape: (T-1, 3)
+
+    logger.info("velocities = " + str(velocities))
+
+    velocity = np.mean(velocities, axis=0)
+
+    logger.info("velocity = " + str(velocity))
 
     logger.info("object = " + str(object_id))
     logger.info("velocity = " + str(velocity))
