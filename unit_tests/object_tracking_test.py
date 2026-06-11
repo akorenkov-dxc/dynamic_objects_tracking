@@ -218,22 +218,6 @@ class ObjectsTestCase(unittest.TestCase):
         min_distance_id = id2
         uf.union(current_id, min_distance_id)
 
-    def test_UnionFind(self):
-
-        uf = objects.UnionFind([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
-        self.add(uf, 0, 2)
-        self.add(uf, 1, 8)
-        self.add(uf, 2, 4)
-        self.add(uf, 3, 3)
-        self.add(uf, 4, 5)
-        self.add(uf, 9, 5)
-        self.add(uf, 7, 9)
-        self.add(uf, 2, 6)
-
-        print(uf.parent)
-
-        self.assertEqual(True, True)
-
     def test_class_ClusterAccumulatorTest_1(self):
 
         accumulator = ClusterAccumulatorTest()
@@ -354,6 +338,16 @@ class ObjectsTestCase(unittest.TestCase):
         print("velocity = ", velocity)
 
         self.assertEqual(True, True )
+
+    def test_UnionFind(self):
+
+        uf = objects.UnionFind([0, 1, 2])
+        self.add(uf, 0, 1)
+        self.add(uf, 1, 0)
+        self.add(uf, 2, 2)
+
+        print(uf.parent)
+        print(list(uf.parent.values()))
 
 
 

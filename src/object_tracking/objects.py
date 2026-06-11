@@ -58,9 +58,9 @@ class ClusterAccumulator:
             if other_id == current_id:
                 continue
 
-            #distance = self.cluster_distance_min(points, other["points"])
-            distance = self.cluster_distance(centroid, other["centroid"])
-            if distance < min_distance and other["frame_id"] != frame_id:
+            distance = self.cluster_distance_min(points, other["points"])
+            #distance = self.cluster_distance(centroid, other["centroid"])
+            if distance < min_distance:
                 min_distance_id = other_id
                 min_distance = distance
 
@@ -68,6 +68,8 @@ class ClusterAccumulator:
             self.uf.union(current_id, min_distance_id)
 
     def build_connected_components(self):
+
+        #self.process_clusters()
 
         self.objects = {}
 
@@ -111,7 +113,42 @@ class ClusterAccumulator:
 
         return centroids
 
+    def get_objects_centroid_distance(self, object_id1, object_id2 ):
+        centroids1 = self.get_object_centroids(object_id1)
+        logger.debug(" object_id1 = " + str(object_id1) + str(centroids1))
 
+        centroids2 = self.get_object_centroids(object_id2)
+        logger.debug(" object_id2 = " + str(object_id2) + str(centroids2))
+
+        min_distance = np.finfo(float).max
+        for centroid1 in centroids1:
+            for centroid2 in centroids2:
+                distance = self.cluster_distance(centroid1, centroid2)
+                if distance < min_distance:
+                    min_distance = distance
+        return min_distance
+
+    def get_objects_min_distance(self, object_id1, object_id2 ):
+        centroids1 = self.get_object_centroids(object_id1)
+        logger.debug(" object_id1 = " + str(object_id1) + str(centroids1))
+
+        centroids2 = self.get_object_centroids(object_id2)
+        logger.debug(" object_id2 = " + str(object_id2) + str(centroids2))
+
+        object_1 = self.get_object(object_id1)
+        object_2 = self.get_object(object_id2)
+        min_distance = np.finfo(float).max
+        for cid_1 in object_1:
+            cluster_1 = self.clusters[cid_1]
+            points_1 = cluster_1["points"]
+            for cid_2 in object_2:
+                cluster_2 = self.clusters[cid_2]
+                points_2 = cluster_2["points"]
+                distance = self.cluster_distance_min(points_1, points_2)
+                if distance < min_distance:
+                    min_distance = distance
+
+        return min_distance
 
 # m/sec
 def compute_velocity(positions, dt = 0.05):

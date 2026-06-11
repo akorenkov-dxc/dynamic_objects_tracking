@@ -148,7 +148,7 @@ def save_global_map_txt(accumulator, output_dir =""):
             all_ids.append(ids)
 
     points = np.vstack(all_points)
-    print(all_ids)
+
     ids = np.concatenate(all_ids)
 
     with open(filename, "w") as f:
@@ -242,4 +242,31 @@ def log_object(accumulator, object_id):
     for centroid in centroids:
         logger.info(str(centroid))
 
+def log_objects_centroid_distance(accumulator, object_id1, object_id2):
 
+    distance = accumulator.get_objects_centroid_distance(object_id1, object_id2)
+
+    logger.debug(f"Object {object_id1}-{object_id2} distance = {distance}")
+
+def log_objects_min_distance(accumulator, object_id1, object_id2):
+
+    distance = accumulator.get_objects_min_distance(object_id1, object_id2)
+
+    logger.debug(f"Object {object_id1}-{object_id2} distance = {distance}")
+
+
+def log_object_distances(accumulator):
+    objects = accumulator.get_objects()
+
+    for object_id1, (x1, cluster_ids1) in enumerate(objects.items()):
+        for object_id2, (x2, cluster_ids2) in enumerate(objects.items()):
+            distance = accumulator.get_object_centroid_distance(x1, x2)
+            logger.debug(f"Object {object_id1}-{object_id2} distance = {distance}")
+
+def log_object_min_distances(accumulator):
+    objects = accumulator.get_objects()
+
+    for object_id1, (x1, cluster_ids1) in enumerate(objects.items()):
+        for object_id2, (x2, cluster_ids2) in enumerate(objects.items()):
+            distance = accumulator.get_object_centroid_distance(x1, x2)
+            logger.debug(f"Object {object_id1}-{object_id2} distance = {distance}")
