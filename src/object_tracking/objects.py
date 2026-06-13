@@ -70,11 +70,13 @@ class ObjectsAccumulator:
                 continue
             obj = self.get_object(object_id)
             centroids = obj["centroids"]
+            logger.info(f"Object # {object_id:2d} ================================== ")
             velocity = compute_velocity(centroids)
             velo = {
                 "object_id": object_id,
                 "frames": obj["centroids"].shape[0],
                 "points": obj["points"].shape[0],
+                "position": centroids[-1],
                 "velocity": velocity,
                 "speed": np.linalg.norm(velocity)
             }
@@ -92,25 +94,19 @@ class ObjectsAccumulator:
             object_id = v["object_id"]
             frames = v["frames"]
             points = v["points"]
+            position = v["position"]
+            position_str = ", ".join(f"{p:5.2f}" for p in position)
             velocity = v["velocity"]
-
             velocity_str = ", ".join(f"{v:5.2f}" for v in velocity)
             speed_m_s = v["speed"]
             speed_km_h = speed_m_s * 3.6
             if speed_m_s > self.threshold:
 
-                # logger.info(
-                #     f"Object {object_id:3d} | "
-                #     f"frames={frames:2d} | "
-                #     f"points={points:4d} | "
-                #     f"velocity= [{velocity_str}] | "
-                #     f"{velocity_norm_m_s:.2f} m/s ({velocity_norm_km_h:.2f} km/h)"
-                # )
-
                 logger.info(
                     f"Object # {object_id:2d} | "
                     f"frames={frames:2d} | "
                     f"points={points:4d} | "
+                    f"position=[{position_str}] | "
                     f"velocity=[{velocity_str}] | "
                     f"speed = {speed_m_s:4.2f} m/s ({speed_km_h:4.2f} km/h)"
                 )
@@ -126,6 +122,23 @@ class ObjectsAccumulator:
             is_dynamic = True
         return is_dynamic
 
+
+def compute_norms_and_filter(a):
+    b = np.linalg.norm(a, axis=1)
+
+    # IQR filtering
+    q1 = np.percentile(b, 15)
+    q3 = np.percentile(b, 85)
+    iqr = q3 - q1
+
+    lower = q1 - 1.5 * iqr
+    upper = q3 + 1.5 * iqr
+
+    mask = (b >= lower) & (b <= upper)
+
+#    return a[mask]
+    return a
+
 # # m/sec
 def compute_velocity(positions, frequency = 15):
 
@@ -137,11 +150,17 @@ def compute_velocity(positions, frequency = 15):
     # differences between consecutive positions
     diffs = np.diff(positions, axis=0)   # shape: (T-1, 3)
 
+    filtered_diffs = compute_norms_and_filter(diffs)
+
+    print(type(filtered_diffs))
+
+    # logger.info(str(positions))
+    # logger.info(str(diffs))
+
     # velocity vectors
-    velocities = diffs / dt              # shape: (T-1, 3)
+    velocities = filtered_diffs / dt              # shape: (T-1, 3)
 
     velocity = np.mean(velocities, axis=0)
-    #velocity = np.median(velocities, axis=0)
 
     return velocity
 

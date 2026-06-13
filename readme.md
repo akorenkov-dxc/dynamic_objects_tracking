@@ -95,12 +95,10 @@ Large clusters are removed since they are unlikely to correspond to dynamic obje
 
 ### Step 6. Object–Cluster Association
 
-Clusters belonging to the same object are associated using connected component analysis.
+Clusters belonging to the same object are associated using connected component analysis. 
 
 ![Connected Components](figures/connected_components.png)
 *Figure 9: Segmentation results associated across all frames.*
-
----
 
 ## <span style="color:blue"> 4. Motion Parameter Estimation</span>
 
@@ -110,23 +108,23 @@ Points within clusters associated with a given object are modeled as realization
 For static objects, the fundamental statistical properties of these variables are assumed to remain stable over time, 
 while for dynamic objects they vary.
 
-To illustrate the idea, let us consider the dynamic objects shown in Figure 9. The object on the left is faster,
+To illustrate the idea, let us consider the dynamic objects shown in Figure 10. The object on the left is faster,
 while the one on the right is slower. 
 It can be observed that the mean values computed over individual clusters vary significantly over time in both cases.
 
-###  The nature of the distribution of static points  
+###  The nature of the distribution of dynamic points  
 
-![Dynamic Clusters 1](figures/dynamic_clusters_1.png)  
-*Figure 9: Illustration of the nature of dynamic objects distribution (top-left and top-right)*
-
-The same trend can be observed for the dynamic objects in Figure 10.
-![Dynamic Clusters 2](figures/dynamic_clusters_2.png)
-*Figure 10: Dynamic objects (top-left and top-right), another example of points distribution*
-
+![Dynamic Clusters 1](figures/dynamic_clusters_1.png) 
+*Figure 10 Illustration of the nature of dynamic objects distribution (top-left and top-right)*
+  
+The same trend can be observed for the dynamic objects in Figure 11.  
+![Dynamic Clusters 2](figures/dynamic_clusters_2.png) 
+*Figure 11: Dynamic objects (top-left and top-right), another example of points distribution*
+  
 ### The nature of the distribution of static points  
 In contrast, for static objects, the distribution of points across different clusters appears to be nearly uniform, as shown in Figure 11.
 ![Static Clusters](figures/static_clusters.png)  
-*Figure 11:  Illustration of the nature of static objects distribution*
+*Figure 12:  Illustration of the nature of static objects distribution*
 
 ---
 
@@ -141,6 +139,8 @@ The total number of points in the raw map, obtained by aligning 18 frames into a
 For motion parameter estimation in this test experiment, a ‘naive’ approach was adopted, 
 relying on tracking the centroids of point clouds associated with the same object over multiple frames.
 More sophisticated statistical features were intentionally not incorporated in this experiment to allow for direct comparison with the baseline implementation.
+
+The velocity estimates were obtained using both direct computation based on averaged object displacements and a method incorporating outlier rejection in the data.
 
 Figure 13 presents an illustration of motion parameter estimation. Corresponding object data extracted from the logs are provided in the table below.
 
@@ -158,11 +158,12 @@ respectively, corresponding to approximately 0.015% of the total data.
 
 #### Table 1: Estimated velocities for correctly classified objects
 
-| Object | Frames | Points | Velocity (m/s)        | Speed (m/s) | Speed (km/h) |
-|--------|--------|--------|-----------------------|------------|-------------|
-| 37     | 16     | 331    | [8.37, -0.03, -0.12]  | 8.37       | 30.13       |
-| 35     | 15     | 1381   | [6.24, 0.30, -0.04]   | 6.25       | 22.50       |
-| 36     | 16     | 505    | [6.08, 0.18, 0.21]    | 6.09       | 21.91       |
+| Object | Frames | Points | Position              | Velocity (m/s)       | Speed (m/s) | Speed (km/h) |
+|--------|--------|--------|-----------------------|----------------------|-------------|--------------|
+| 37     | 16     | 331    | [ 0.66,  0.06,  0.62] | [8.37, -0.03, -0.12] | 8.37        | 30.13        |
+| 35     | 15     | 1381   | [22.59, -2.48,  0.77] | [6.24, 0.30, -0.04]  | 6.25        | 22.50        |
+| 36     | 16     | 505    | [60.03, -2.03,  1.05] | [6.08, 0.18, 0.21]   | 6.09        | 21.91        |
+| 33     | 16     | 606    | [35.45, -4.48,  0.95] | [-1.42,  0.14,  0.02]| 1.43        | 5.15         |
 
 Objects 37, 35, and 36, which are clearly vehicles, are moving from left to right. 
 Object 33, likely a pedestrian, is moving in the opposite direction at approximately 5 km/h.
@@ -171,15 +172,21 @@ These results correspond to approximately one second of observation and can be c
 
 #### Table 2: Estimated velocities for incorrectly classified objects
 
-| Object | Frames | Points | Velocity (m/s)       | Speed (m/s) | Speed (km/h) |
-|--------|--------|--------|----------------------|------------|-------------|
-| 2      | 16     | 2211   | [2.65, -0.00, 0.07]  | 2.65       | 9.55        |
-| 64     | 15     | 1162   | [-1.11, 0.21, 0.06]  | 1.13       | 4.08        |
+| Object | Frames | Points | Position               | Velocity (m/s)      | Speed (m/s) | Speed (km/h) |
+|--------|--------|--------|------------------------|---------------------|-------------|-------------|
+| 2      | 16     | 2211   | [12.43, 12.12,  1.15]  | [2.65, -0.00, 0.07] | 2.65        | 9.55        |
+| 64     | 15     | 1162   | [54.62, 13.97,  1.70]  | [-1.11, 0.21, 0.06] | 1.13        | 4.08        |
 
-Object 2 is likely a guardrail. The overestimation of velocities for such objects is a common issue in LiDAR-based analysis,
-caused by variations in the size of clusters associated with these objects during observation. Addressing this limitation requires the use of more sophisticated statistical approaches.
+Object 2 is likely a guardrail. 
+The overestimation of velocities for such objects is a common issue in LiDAR-based analysis,
+caused by variations in the size of clusters associated with these objects during observation.
+It is likely that the incorrect velocity estimation is caused by the limited reliability 
+of the clustering algorithm. 
 
-Object #64 has an estimated velocity of approximately 1 m/s. For the current ‘naive’ velocity estimation approach, 
+**Note:** The problem was resolved by incorporating outlier rejection in the velocity estimation process. 
+Using a 15% outlier filtering threshold, object #2 is correctly classified as static.
+
+Object 64 has an estimated velocity of approximately 1 m/s. For the current ‘naive’ velocity estimation approach, 
 this value appears to lie near the limit of the method’s reliable accuracy. The object is also extended along the direction of motion, suggesting that the sources of estimation error are similar to those observed in other elongated structures,
 as well as the strategies required for improving the performance.
 
