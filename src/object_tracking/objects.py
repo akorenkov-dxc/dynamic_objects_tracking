@@ -70,15 +70,16 @@ class ObjectsAccumulator:
                 continue
             obj = self.get_object(object_id)
             centroids = obj["centroids"]
-            logger.info(f"Object # {object_id:2d} ================================== ")
-            velocity = compute_velocity(centroids)
+            velocity, norm = compute_velocity(centroids)
+
             velo = {
                 "object_id": object_id,
                 "frames": obj["centroids"].shape[0],
                 "points": obj["points"].shape[0],
                 "position": centroids[-1],
                 "velocity": velocity,
-                "speed": np.linalg.norm(velocity)
+                "speed": np.linalg.norm(velocity),
+                "norm": norm
             }
 
             objects_velocities.append(velo)
@@ -108,7 +109,8 @@ class ObjectsAccumulator:
                     f"points={points:4d} | "
                     f"position=[{position_str}] | "
                     f"velocity=[{velocity_str}] | "
-                    f"speed = {speed_m_s:4.2f} m/s ({speed_km_h:4.2f} km/h)"
+                    f"speed = {speed_m_s:4.2f} m/s ({speed_km_h:4.2f} km/h) | "
+                    f"norm={v['norm']:5.2f} | "
                 )
 
         self.velocities = objects_velocities
@@ -136,8 +138,8 @@ def compute_norms_and_filter(a):
 
     mask = (b >= lower) & (b <= upper)
 
-#    return a[mask]
-    return a
+    return a[mask]
+#    return a
 
 # # m/sec
 def compute_velocity(positions, frequency = 15):
@@ -145,14 +147,14 @@ def compute_velocity(positions, frequency = 15):
     dt =  1 / frequency
 
     if (positions.shape[0] < 15):
-        return np.zeros((3))
+        return np.zeros((3)), 0.0
 
     # differences between consecutive positions
     diffs = np.diff(positions, axis=0)   # shape: (T-1, 3)
 
     filtered_diffs = compute_norms_and_filter(diffs)
 
-    print(type(filtered_diffs))
+    #print(type(filtered_diffs))
 
     # logger.info(str(positions))
     # logger.info(str(diffs))
@@ -162,5 +164,11 @@ def compute_velocity(positions, frequency = 15):
 
     velocity = np.mean(velocities, axis=0)
 
-    return velocity
+    # velocities: shape (N, 3)
+    cov_matrix = np.cov(velocities, rowvar=False)
+
+    # Frobenius norm
+    norm = np.linalg.norm(cov_matrix)
+
+    return velocity, norm
 

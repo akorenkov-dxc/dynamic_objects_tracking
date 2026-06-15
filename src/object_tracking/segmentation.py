@@ -134,8 +134,6 @@ def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = 
 if __name__ == '__main__':
     logger.info("Main started")
 
-    logger.debug("Main started! hello")
-
     parent_dir = "../../../data/00/"
     input_dir = parent_dir + "res/"
     output_dir = parent_dir + "seg/"
