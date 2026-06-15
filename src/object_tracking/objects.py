@@ -15,7 +15,7 @@ class ObjectsAccumulator:
         self.points = np.empty((0, 3))
         self.labels = np.empty(0)
         self.frames = []
-        self.velocities = []
+        self.objects = []
         logger.info("ClusterAccumulator created")
 
     def cluster_distance_min(self, A, B):
@@ -63,7 +63,7 @@ class ObjectsAccumulator:
 
     def compute_velocities(self):
 
-        objects_velocities = []
+        objects_descriptions = []
 
         for object_id in np.unique(self.labels):
 
@@ -73,59 +73,45 @@ class ObjectsAccumulator:
             obj = self.get_object(object_id)
             centroids = obj["centroids"]
             velocity, norm = compute_velocity(centroids)
-
-            velo = {
+            speed = np.linalg.norm(velocity)
+            is_dynamic = self.is_dynamic(speed, norm)
+            object_description = {
                 "object_id": object_id,
                 "frames": obj["centroids"].shape[0],
                 "points": obj["points"].shape[0],
                 "position": centroids[-1],
                 "velocity": velocity,
-                "speed": np.linalg.norm(velocity),
-                "norm": norm
+                "speed": speed  ,
+                "norm": norm,
+                "is_dynamic": is_dynamic
             }
 
-            objects_velocities.append(velo)
+            objects_descriptions.append(object_description)
+
+        self.objects = objects_descriptions
 
         # sort objects by velocity
         sorted_velocities = sorted(
-            objects_velocities,
+            objects_descriptions,
             key=lambda x: x["speed"],
             reverse=True
         )
 
         for v in sorted_velocities:
             object_id = v["object_id"]
-            frames = v["frames"]
-            points = v["points"]
-            position = v["position"]
-            position_str = ", ".join(f"{p:5.2f}" for p in position)
-            velocity = v["velocity"]
-            velocity_str = ", ".join(f"{v:5.2f}" for v in velocity)
             speed_m_s = v["speed"]
-            speed_km_h = speed_m_s * 3.6
             if speed_m_s > self.threshold:
+                io.log_object(self, object_id)
 
-                logger.debug(
-                    f"Object # {object_id:2d} | "
-                    f"frames={frames:2d} | "
-                    f"points={points:4d} | "
-                    f"position=[{position_str}] | "
-                    f"velocity=[{velocity_str}] | "
-                    f"speed = {speed_m_s:4.2f} m/s ({speed_km_h:4.2f} km/h) | "
-                    f"norm={v['norm']:5.2f} | "
-                )
-
-        self.velocities = objects_velocities
-
-        return sorted_velocities
-
-    def is_object_dynamic(self, id, threshold   = 1.0):
-        speed = self.velocities[id]["speed"]
-        reliability = self.velocities[id]["norm"]
+    def is_dynamic(self, speed, reliability, threshold = 1.0):
         is_dynamic = False
         if speed > threshold and reliability < 40:
             is_dynamic = True
         return is_dynamic
+
+    def is_object_dynamic(self, id):
+        dynamic = self.objects[id]["is_dynamic"]
+        return dynamic
 
 
 def compute_norms_and_filter(a):

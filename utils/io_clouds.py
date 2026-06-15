@@ -119,21 +119,6 @@ def build_global_cloud(accumulator):
 
     return pcd
 
-def save_global_map_objects(accumulator, output_dir =""):
-
-    output_path = pathlib.Path(output_dir)
-    output_path.mkdir(parents=True, exist_ok=True)
-
-    filename = output_dir + "/global_map.txt"
-
-    points = accumulator.points
-    labels = accumulator.labels
-
-    with open(filename, "w") as f:
-
-        for coord, scalar in zip(points, labels):
-            line = f"{coord[0]} {coord[1]} {coord[2]} {scalar}\n"
-            f.write(line)
 
 def save_global_map_txt(accumulator, output_dir =""):
 
@@ -153,8 +138,6 @@ def save_global_map_txt(accumulator, output_dir =""):
 
 def log_objects(accumulator):
 
-    objects = accumulator.get_objects()
-
     for object_id, (x, cluster_ids) in enumerate(objects.items()):
 
         for cid in cluster_ids:
@@ -165,22 +148,35 @@ def log_objects(accumulator):
             logger.debug(f"Object {object_id} {x}: cid = {cid} frame = {frame} id = {id} centroid = {centroid} ")
 
 
-def log_object(obj):
-    # obj = {
-    #     "id": object_id,
-    #     "points": object_points,
-    #     "frames": object_frames,
-    #     "centroids": centroids
-    # }
+def log_object(accumulator, object_id):
 
-    logger.debug(f"Object {obj["id"]}:")
-    # logger.info(f"Frames::")
-    # for i, frame in enumerate(obj["frames"]):
-    #     logger.info(f" #{i} {frame}")
+    obj =  accumulator.objects[object_id]
+    object_id = obj["object_id"]
+    frames = obj["frames"]
+    points = obj["points"]
+    position = obj["position"]
+    position_str = ", ".join(f"{p:5.2f}" for p in position)
+    velocity = obj["velocity"]
+    velocity_str = ", ".join(f"{v:5.2f}" for v in velocity)
+    speed_m_s = obj["speed"]
+    speed_km_h = speed_m_s * 3.6
+    norm = obj["norm"]
+    dynamic = obj["is_dynamic"]
 
-    logger.info(f"Centroids::")
-    for i, centroid in enumerate(obj["centroids"]):
-        logger.info(f"#{i} {centroid}")
+    logger.debug(
+        f"Object # {object_id:2d} | "
+        f"frames={frames:2d} | "
+        f"points={points:4d} | "
+        f"position=[{position_str}] | "
+        f"velocity=[{velocity_str}] | "
+        f"speed = {speed_m_s:4.2f} m/s ({speed_km_h:4.2f} km/h) | "
+        f"norm={norm:5.2f} | "
+        f"is_dynamic={dynamic}"
+    )
+
+    # logger.info(f"Centroids::")
+    # for i, centroid in enumerate(obj["centroids"]):
+    #     logger.info(f"#{i} {centroid}")
 
 def log_objects_centroid_distance(accumulator, object_id1, object_id2):
 
