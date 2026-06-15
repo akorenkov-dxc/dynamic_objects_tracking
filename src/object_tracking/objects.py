@@ -66,8 +66,10 @@ class ObjectsAccumulator:
         objects_velocities = []
 
         for object_id in np.unique(self.labels):
+
             if (object_id < 0 ): # noised object
                 continue
+
             obj = self.get_object(object_id)
             centroids = obj["centroids"]
             velocity, norm = compute_velocity(centroids)
@@ -103,7 +105,7 @@ class ObjectsAccumulator:
             speed_km_h = speed_m_s * 3.6
             if speed_m_s > self.threshold:
 
-                logger.info(
+                logger.debug(
                     f"Object # {object_id:2d} | "
                     f"frames={frames:2d} | "
                     f"points={points:4d} | "
@@ -119,8 +121,9 @@ class ObjectsAccumulator:
 
     def is_object_dynamic(self, id, threshold   = 1.0):
         speed = self.velocities[id]["speed"]
+        reliability = self.velocities[id]["norm"]
         is_dynamic = False
-        if speed > threshold:
+        if speed > threshold and reliability < 40:
             is_dynamic = True
         return is_dynamic
 

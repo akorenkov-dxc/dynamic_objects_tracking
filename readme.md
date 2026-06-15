@@ -1,5 +1,6 @@
 # <span style="color:red"> Algorithm SDPS (Statistical Dynamic Points Separation)</span>
 
+### Developed by Andrei Korenkov
 
 ## <span style="color:blue"> 1. Statistical Approach to Motion Estimation in Dynamic Scenes </span>
 
