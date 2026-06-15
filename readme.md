@@ -191,6 +191,14 @@ Object 64 has an estimated velocity of approximately 1 m/s. For the current �
 this value appears to lie near the limit of the method’s reliable accuracy. The object is also extended along the direction of motion, suggesting that the sources of estimation error are similar to those observed in other elongated structures,
 as well as the strategies required for improving the performance.
 
+---
+
+The following example (Figure 14) illustrates false detections of dynamic objects that are not present in the scene. 
+Two such falsely identified objects, #60 and #12, exhibit estimated velocities of 4.4 km/h and 3.62 km/h, respectively. 
+These values provide an indirect indication of the velocity estimation error associated with the current implementation of the algorithm
+![Classification Objects](figures/false_positives.png)  
+*Figure 14: Objects classified as dynamic*
+
 ## 6. Conclusion
 
 In summary, a prototype algorithm for processing LiDAR point clouds in urban environments has been developed.
