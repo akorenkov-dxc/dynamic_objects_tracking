@@ -10,6 +10,9 @@ import json
 import numpy as np
 from typing import Iterator, Tuple, Dict
 
+##
+## ДЛЯ набора данных LOXO
+##
 
 def iter_clouds_with_metadata(
     input_dir: str,

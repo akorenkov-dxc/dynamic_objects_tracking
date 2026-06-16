@@ -1,0 +1,121 @@
+import numpy as np
+import open3d as o3d
+from scipy.spatial import cKDTree
+from utils.logger_config import setup_console_logger
+
+logger = setup_console_logger()
+
+def load_points_with_labels(file_path):
+    """
+    Load point cloud with labels from TXT.
+    Format: x y z label
+    """
+    data = np.loadtxt(file_path)
+    points = data[:, :3]
+    labels = data[:, 3].astype(int)
+    return points, labels
+
+
+def load_pcd(file_path):
+    """
+    Load point cloud from PCD file.
+    """
+    pcd = o3d.io.read_point_cloud(file_path)
+    points = np.asarray(pcd.points)
+    return points
+
+
+def transfer_labels(points_A, labels_A, points_B, positive_classes, radius):
+    """
+    Transfer labels from cloud A to cloud B using radius search.
+    """
+
+    tree_B = cKDTree(points_B)
+    labels_B = np.zeros(len(points_B), dtype=int)
+
+    positive_classes = set(positive_classes)
+
+    # filter only relevant points
+    mask = np.isin(labels_A, list(positive_classes))
+    points_A_filtered = points_A[mask]
+
+    for point in points_A_filtered:
+        idx = tree_B.query_ball_point(point, radius)
+        labels_B[idx] = 1
+
+    return labels_B
+
+
+def labels_to_colors(labels):
+    """
+    Convert binary labels to RGB colors.
+    """
+    colors = np.zeros((len(labels), 3))
+
+    colors[labels == 0] = [0.6, 0.6, 0.6]   # gray
+    colors[labels == 1] = [1.0, 0.0, 0.0]   # red
+
+    return colors
+
+
+def save_pcd(file_path, points, labels):
+    """
+    Save labeled point cloud to PCD with colors.
+    """
+
+    colors = labels_to_colors(labels)
+
+    pcd = o3d.geometry.PointCloud()
+    pcd.points = o3d.utility.Vector3dVector(points)
+    pcd.colors = o3d.utility.Vector3dVector(colors)
+
+    o3d.io.write_point_cloud(file_path, pcd, write_ascii=True)
+
+
+def visualize(points, labels):
+    """
+    Visualize point cloud with colors.
+    """
+
+    colors = labels_to_colors(labels)
+
+    pcd = o3d.geometry.PointCloud()
+    pcd.points = o3d.utility.Vector3dVector(points)
+    pcd.colors = o3d.utility.Vector3dVector(colors)
+
+    o3d.visualization.draw_geometries([pcd])
+
+
+if __name__ == "__main__":
+
+    logger.info("Point Cloud labeling started")
+
+    parent_dir = "../../data/00/"
+
+    file_A = parent_dir + "global_map.txt"   # labeled input
+    file_B = parent_dir + "mixed_map.pcd"    # unlabeled input (PCD)
+    output_pcd = parent_dir + "gt_map.pcd"
+
+    positive_classes = [5, 7, 8, 9]
+    radius = 0.5
+
+    # load data
+    points_A, labels_A = load_points_with_labels(file_A)
+    points_B = load_pcd(file_B)
+
+    # transfer labels
+    labels_B = transfer_labels(
+        points_A,
+        labels_A,
+        points_B,
+        positive_classes,
+        radius
+    )
+
+    # save result as PCD
+    save_pcd(output_pcd, points_B, labels_B)
+
+    logger.info("Point Cloud labeling finished ✅")
+
+    # optional visualization
+    visualize(points_B, labels_B)

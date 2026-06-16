@@ -1,14 +1,13 @@
 import numpy as np
 from scipy.spatial import cKDTree
-from pathlib import Path
-import pcl
-
 import open3d as o3d
-import matplotlib.pyplot as plt
-# static can be ignored, since you already have dynamic
-# static_clouds_files = sorted(Path('static_clouds_folder/').glob('*.pcd'))
+from utils.logger_config import setup_console_logger
 
-def print_stats(predicted_class_probabilities, gt_class, threshold):
+logger = setup_console_logger()
+
+def print_stats(predicted_class_probabilities, gt_class, threshold = 0.5):
+    eps = 1e-8
+
     y_true = gt_class >= 0.5
     y_pred = predicted_class_probabilities >= threshold
 
@@ -19,19 +18,19 @@ def print_stats(predicted_class_probabilities, gt_class, threshold):
 
     total = TP + TN + FP + FN
 
-    accuracy = (TP + TN) / total
-    recall = TP / (TP + FN)  # TPR
-    precision = TP / (TP + FP)  # PPV
-    f1 = 2 * precision * recall / (precision + recall)
-    specificity = TN / (TN + FP)  # TNR
-    fpr = FP / (FP + TN)
-    fnr = FN / (FN + TP)
-    iou = TP / (TP + FP + FN)
+    accuracy = (TP + TN) / (total + eps)
+    recall = TP / (TP + FN + eps)  # TPR
+    precision = TP / (TP + FP + eps)  # PPV
+    f1 = 2 * precision * recall / (precision + recall + eps)
+    specificity = TN / (TN + FP + eps)  # TNR
+    fpr = FP / (FP + TN + eps)
+    fnr = FN / (FN + TP + eps)
+    iou = TP / (TP + FP + FN + eps)
 
     print(f"threshold        : {threshold}")
     print(f"static points    : {TN + FP}")
     print(f"dynamic points   : {TP + FN}")
-    print(f"dynamic ratio    : {(TP + FN) / total:.9f}")
+    print(f"dynamic ratio    : {(TP + FN) / total:.3f}")
     print()
 
     print(f"TP: {TP}")
@@ -40,25 +39,25 @@ def print_stats(predicted_class_probabilities, gt_class, threshold):
     print(f"FN: {FN}")
     print()
 
-    print(f"Accuracy         : {accuracy:.9f}")
-    print(f"Recall / TPR     : {recall:.9f}")
-    print(f"Precision        : {precision:.9f}")
-    print(f"F1               : {f1:.9f}")
-    print(f"Specificity / TNR: {specificity:.9f}")
-    print(f"FPR              : {fpr:.9f}")
-    print(f"FNR              : {fnr:.9f}")
-    print(f"IoU              : {iou:.9f}")
+    print(f"Accuracy         : {accuracy:.3f}")
+    print(f"Recall / TPR     : {recall:.3f}")
+    print(f"Precision        : {precision:.3f}")
+    print(f"F1               : {f1:.3f}")
+    print(f"Specificity / TNR: {specificity:.3f}")
+    print(f"FPR              : {fpr:.3f}")
+    print(f"FNR              : {fnr:.3f}")
+    print(f"IoU              : {iou:.3f}")
     print()
 
     print("Conditional probabilities:")
-    print(f"P(true static  | marked static)  : {TN / (TN + FN):.9f}")
-    print(f"P(true dynamic | marked static)  : {FN / (TN + FN):.9f}")
-    print(f"P(true static  | marked dynamic) : {FP / (TP + FP):.9f}")
-    print(f"P(true dynamic | marked dynamic) : {TP / (TP + FP):.9f}")
-    print(f"P(marked static  | true static)  : {TN / (TN + FP):.9f}")
-    print(f"P(marked dynamic | true static)  : {FP / (TN + FP):.9f}")
-    print(f"P(marked static  | true dynamic) : {FN / (TP + FN):.9f}")
-    print(f"P(marked dynamic | true dynamic) : {TP / (TP + FN):.9f}")
+    print(f"P(true static  | marked static)  : {TN / (TN + FN + eps):.3f}")
+    print(f"P(true dynamic | marked static)  : {FN / (TN + FN + eps):.3f}")
+    print(f"P(true static  | marked dynamic) : {FP / (TP + FP + eps):.3f}")
+    print(f"P(true dynamic | marked dynamic) : {TP / (TP + FP + eps):.3f}")
+    print(f"P(marked static  | true static)  : {TN / (TN + FP + eps):.3f}")
+    print(f"P(marked dynamic | true static)  : {FP / (TN + FP + eps):.3f}")
+    print(f"P(marked static  | true dynamic) : {FN / (TP + FN + eps):.3f}")
+    print(f"P(marked dynamic | true dynamic) : {TP / (TP + FN + eps):.3f}")
 
 def get_cloud_idx_mapping(src: np.ndarray, dst: np.ndarray, chunk_size: int = 10_000_000):
     src_xyz = src[:,:3].astype(np.float32)
@@ -66,6 +65,7 @@ def get_cloud_idx_mapping(src: np.ndarray, dst: np.ndarray, chunk_size: int = 10
     distances = np.empty(src_xyz.shape[0], dtype=np.float32)
     indices = np.empty(src_xyz.shape[0], dtype=np.int32)
     tree = cKDTree(dst_xyz, leafsize=32)
+
     for a in range(0, src_xyz.shape[0], chunk_size):
         print(f"\rMatching progress: {a}/{src_xyz.shape[0]}", end="", flush=True)
         b = min(a + chunk_size, src_xyz.shape[0])
@@ -76,23 +76,120 @@ def get_cloud_idx_mapping(src: np.ndarray, dst: np.ndarray, chunk_size: int = 10
     print('')
     return distances, indices
 
-dynamic_clouds_files = sorted(Path('dynamic_clouds_folder/').glob('*.pcd'))
+def load_pcd_with_binary_labels(file_path):
+    """
+    Load PCD and reconstruct binary labels from colors.
 
-def get_merged_cloud(cloud_files):
-    points = [pcl.load_XYZI(str(cloud_file)).to_array() for cloud_file in cloud_files]
-    merged_points = np.vstack(points)
-    merged_cloud = pcl.PointCloud_PointXYZI()
-    merged_cloud.from_array(merged_points)
-    return merged_cloud
+    Assumes:
+    - red   [1, 0, 0]   -> label = 1
+    - gray  [0.6, 0.6, 0.6] -> label = 0
+    """
 
-dynamic_merged_cloud_points = get_merged_cloud(dynamic_clouds_files).to_array()
+    pcd = o3d.io.read_point_cloud(file_path)
 
-(_, dynamic_to_cloud_idx_map) = get_cloud_idx_mapping(dynamic_merged_cloud_points, gt_cloud_points)
-dynamic_mask = np.zeros(gt_cloud_points.shape[0])
-dynamic_mask[dynamic_to_cloud_idx_map] = 1
+    points = np.asarray(pcd.points)
+    colors = np.asarray(pcd.colors)
 
-gt_dynamic_mask = gt_cloud_points[:,3]
+    # initialize labels
+    labels = np.zeros(len(points), dtype=int)
 
-# and then just call print_stat with any threshold between 0 and 1
+    # detect red points (label = 1)
+    red_mask = (
+        (colors[:, 0] > 0.9) &
+        (colors[:, 1] < 0.1) &
+        (colors[:, 2] < 0.1)
+    )
 
-print_stats(dynamic_mask, gt_dynamic_mask, threshold=0.5)
+    labels[red_mask] = 1
+
+    return points, labels
+
+def filter_positive_points(points, labels):
+    """
+    Keep only points with label == 1
+
+    Returns:
+    - filtered_points
+    - filtered_labels
+    """
+    mask = labels == 1
+
+    filtered_points = points[mask]
+    filtered_labels = labels[mask]
+
+    return filtered_points, filtered_labels
+
+def load_pcd_with_intensity(file_path):
+    """
+    Load PCD with intensity using Open3D tensor API
+    """
+
+    pcd = o3d.t.io.read_point_cloud(file_path)
+
+    # coordinates
+    points = pcd.point["positions"].numpy()
+
+    # intensity -> labels
+    if "intensity" not in pcd.point:
+        raise ValueError("No 'intensity' field found in PCD")
+
+    intensity = pcd.point["intensity"].numpy().reshape(-1)
+
+    # convert to int labels if needed
+    labels = intensity.astype(int)
+
+    print("read points total = ", len(points))
+    print("   dynamic points = ", np.sum(labels))
+
+    return points, intensity
+
+def process_dynamic_points():
+    parent_dir = "../../data/00/"
+
+    tested_pcd = parent_dir + "global_motion.pcd"
+    points, labels = load_pcd_with_binary_labels(tested_pcd)
+    tested_points, tested_mask = filter_positive_points(points, labels)
+
+    gt_pcd = parent_dir + "gt_map.pcd"
+    gt_points, gt_mask = load_pcd_with_binary_labels(gt_pcd)
+
+    (_, dynamic_to_cloud_idx_map) = get_cloud_idx_mapping(tested_points, gt_points)
+
+    dynamic_mask = np.zeros(gt_points.shape[0])
+    dynamic_mask[dynamic_to_cloud_idx_map] = 1
+
+    print(np.array_equal(dynamic_mask, gt_mask))
+
+    print_stats(dynamic_mask, gt_mask)
+
+def process_static_points():
+
+    parent_dir = "../../test/"
+
+    tested_pcd = parent_dir + "erasor_output.pcd"
+    pcd = o3d.io.read_point_cloud(tested_pcd)
+    tested_points = np.asarray(pcd.points)
+
+    gt_pcd = parent_dir + "gt_cloud.pcd"
+    gt_points, gt_mask = load_pcd_with_intensity(gt_pcd)
+
+    (_, static_to_cloud_idx_map) = get_cloud_idx_mapping(tested_points, gt_points)
+
+    dynamic_mask = np.ones(gt_points.shape[0])
+    dynamic_mask[static_to_cloud_idx_map] = 0
+
+    print(np.array_equal(dynamic_mask, gt_mask))
+
+    print("np.sum(dynamic_mask)", np.sum(dynamic_mask))
+    print("np.sum(gt_mask)", np.sum(gt_mask))
+
+    print_stats(dynamic_mask, gt_mask)
+
+if __name__ == "__main__":
+
+    logger.info("Point Cloud statistic started")
+
+    #process_dynamic_points()
+    process_static_points()
+
+    logger.info("Point Cloud statistic finished")
