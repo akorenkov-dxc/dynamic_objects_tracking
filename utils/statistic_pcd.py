@@ -60,7 +60,7 @@ def load_pcd_with_binary_labels(file_path):
 
 # ===== CORE =====
 
-def evaluate_erasor(erasor_points, gt_points, threshold):
+def evaluate_statistic(erasor_points, gt_points, threshold):
     """
     For each GT point:
     - if close to ERASOR cloud -> static (0)
@@ -75,6 +75,41 @@ def evaluate_erasor(erasor_points, gt_points, threshold):
     return pred_mask
 
 
+def visualize_errors(points, pred_mask, gt_mask):
+    """
+    Visualize FP / FN / TP / TN in point cloud.
+
+    Colors:
+    - TP: green
+    - TN: gray
+    - FP: yellow
+    - FN: blue
+    """
+
+    pred = pred_mask.astype(bool)
+    gt = gt_mask.astype(bool)
+
+    colors = np.zeros((len(points), 3))
+
+    # masks
+    tp = (pred == 1) & (gt == 1)
+    tn = (pred == 0) & (gt == 0)
+    fp = (pred == 1) & (gt == 0)
+    fn = (pred == 0) & (gt == 1)
+
+    # assign colors
+    colors[tp] = [0, 1, 0]      # green
+    colors[tn] = [0.5, 0.5, 0.5]  # gray
+    colors[fp] = [1, 1, 0]      # yellow
+    colors[fn] = [0, 0, 1]      # blue
+
+    # create point cloud
+    pcd = o3d.geometry.PointCloud()
+    pcd.points = o3d.utility.Vector3dVector(points)
+    pcd.colors = o3d.utility.Vector3dVector(colors)
+
+    o3d.visualization.draw_geometries([pcd])
+
 
 def print_stats(predicted_class_probabilities, gt_class, threshold = 0.5):
     eps = 1e-8
@@ -82,12 +117,14 @@ def print_stats(predicted_class_probabilities, gt_class, threshold = 0.5):
     y_true = gt_class >= 0.5
     y_pred = predicted_class_probabilities >= threshold
 
+    assert len(y_true) == len(y_pred)
+
     print(f"Exact match: {np.mean(y_true == y_pred):.3f}")
 
-    TP = np.sum(y_pred & y_true)
-    TN = np.sum(~y_pred & ~y_true)
-    FP = np.sum(y_pred & ~y_true)
-    FN = np.sum(~y_pred & y_true)
+    TP = np.sum((y_pred == 1) & (y_true == 1))
+    TN = np.sum((y_pred == 0) & (y_true == 0))
+    FP = np.sum((y_pred == 1) & (y_true == 0))
+    FN = np.sum((y_pred == 0) & (y_true == 1))
 
     total = TP + TN + FP + FN
 
@@ -99,6 +136,8 @@ def print_stats(predicted_class_probabilities, gt_class, threshold = 0.5):
     fpr = FP / (FP + TN + eps)
     fnr = FN / (FN + TP + eps)
     iou = TP / (TP + FP + FN + eps)
+
+    print("\n=== SUMMARY ===")
 
     print(f"\nthreshold        : {threshold}")
     print(f"static points    : {TN + FP}")
@@ -122,26 +161,40 @@ def print_stats(predicted_class_probabilities, gt_class, threshold = 0.5):
     print(f"IoU              : {iou:.3f}")
     print()
 
-
+    print("Conditional probabilities:")
+    print(f"P(true static  | marked static)  : {TN / (TN + FN + eps):.3f}")
+    print(f"P(true dynamic | marked static)  : {FN / (TN + FN + eps):.3f}")
+    print(f"P(true static  | marked dynamic) : {FP / (TP + FP + eps):.3f}")
+    print(f"P(true dynamic | marked dynamic) : {TP / (TP + FP + eps):.3f}")
+    print(f"P(marked static  | true static)  : {TN / (TN + FP + eps):.3f}")
+    print(f"P(marked dynamic | true static)  : {FP / (TN + FP + eps):.3f}")
+    print(f"P(marked static  | true dynamic) : {FN / (TP + FN + eps):.3f}")
+    print(f"P(marked dynamic | true dynamic) : {TP / (TP + FN + eps):.3f}")
 # ===== MAIN =====
 
 if __name__ == "__main__":
 
-    parent_dir = "../../test/"
+    parent_dir = "../../test/kitti/"
 
-    erasor_file = parent_dir + "erasor_output.pcd"
+    #test_file = parent_dir + "erasor_output.pcd"
+    #test_file = parent_dir + "dufomap_output.pcd"
+    #test_file = parent_dir + "octomapfg_output.pcd"
+    #test_file = parent_dir + "beautymap_output.pcd"
+    test_file = parent_dir + "dynablox_output.pcd"
     gt_file = parent_dir + "gt_cloud.pcd"
 
     threshold = 0.2  # <-- tune this!
 
     print("Loading clouds...")
 
-    erasor_points = load_pcd(erasor_file)
+    erasor_points = load_pcd(test_file)
     gt_points, gt_mask = load_pcd_with_intensity(gt_file)
+    #gt_points, gt_mask = load_pcd_with_binary_labels(gt_file)
+
 
     print("Computing prediction...")
 
-    pred_mask = evaluate_erasor(
+    pred_mask = evaluate_statistic(
         erasor_points,
         gt_points,
         threshold
@@ -150,3 +203,5 @@ if __name__ == "__main__":
     print("Evaluating...")
 
     print_stats(pred_mask, gt_mask, threshold=0.5)
+
+    visualize_errors(gt_points, pred_mask, gt_mask)
