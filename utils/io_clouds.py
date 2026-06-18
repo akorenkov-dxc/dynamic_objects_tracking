@@ -35,6 +35,28 @@ def build_global_cloud_motion(accumulator):
 
     return pcd
 
+def build_global_cloud_static(accumulator):
+
+    points = accumulator.points
+    labels = np.asarray(accumulator.labels)
+
+    # mask: только НЕ динамические
+    static_mask = np.array([
+        accumulator.is_object_dynamic(l) for l in labels
+    ])
+
+    static_points = points[static_mask]
+
+    # цвет (зелёный)
+    colors = np.tile([0.0, 1.0, 0.0], (len(static_points), 1))
+
+    pcd = o3d.geometry.PointCloud()
+    pcd.points = o3d.utility.Vector3dVector(static_points)
+    pcd.colors = o3d.utility.Vector3dVector(colors)
+
+    return pcd
+
+
 def save_pcd(points, labels, path):
     # Create Open3D point cloud
     pcd = o3d.geometry.PointCloud()

@@ -33,7 +33,7 @@ class ObjectsAccumulator:
 
     def build_objects(self):
 
-        self.labels = np.array(o3d.geometry.PointCloud(o3d.utility.Vector3dVector(self.points)).cluster_dbscan(eps=0.8, min_points=10))
+        self.labels = np.array(o3d.geometry.PointCloud(o3d.utility.Vector3dVector(self.points)).cluster_dbscan(eps=1.0, min_points=10))
 
 
     def get_object(self, object_id):

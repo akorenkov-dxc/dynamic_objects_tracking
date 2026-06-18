@@ -1,3 +1,4 @@
+from idlelib import testing
 
 import numpy as np
 import open3d as o3d
@@ -60,14 +61,14 @@ def load_pcd_with_binary_labels(file_path):
 
 # ===== CORE =====
 
-def evaluate_statistic(erasor_points, gt_points, threshold):
+def evaluate_statistic(testing_points, gt_points, threshold):
     """
     For each GT point:
-    - if close to ERASOR cloud -> static (0)
+    - if close to TESTING cloud -> static (0)
     - if far -> removed -> dynamic (1)
     """
 
-    tree = cKDTree(erasor_points)
+    tree = cKDTree(testing_points)
     distances, _ = tree.query(gt_points, k=1)
 
     pred_mask = (distances > threshold).astype(int)
@@ -109,6 +110,8 @@ def visualize_errors(points, pred_mask, gt_mask):
     pcd.colors = o3d.utility.Vector3dVector(colors)
 
     o3d.visualization.draw_geometries([pcd])
+
+    return pcd
 
 
 def print_stats(predicted_class_probabilities, gt_class, threshold = 0.5):
@@ -170,38 +173,41 @@ def print_stats(predicted_class_probabilities, gt_class, threshold = 0.5):
     print(f"P(marked dynamic | true static)  : {FP / (TN + FP + eps):.3f}")
     print(f"P(marked static  | true dynamic) : {FN / (TP + FN + eps):.3f}")
     print(f"P(marked dynamic | true dynamic) : {TP / (TP + FN + eps):.3f}")
-# ===== MAIN =====
 
+
+# ===== MAIN =====
 if __name__ == "__main__":
 
-    parent_dir = "../../test/kitti/"
-
+    #============= KITTI ============
+    #parent_dir = "../../test/kitti/"
+    #gt_file = parent_dir + "gt_cloud.pcd"
     #test_file = parent_dir + "erasor_output.pcd"
     #test_file = parent_dir + "dufomap_output.pcd"
     #test_file = parent_dir + "octomapfg_output.pcd"
     #test_file = parent_dir + "beautymap_output.pcd"
-    test_file = parent_dir + "dynablox_output.pcd"
-    gt_file = parent_dir + "gt_cloud.pcd"
+    #test_file = parent_dir + "dynablox_output.pcd"
+    # ============= LOXO ============
+    parent_dir = "../../test/loxo/"
+    test_file = parent_dir + "global_static_map.pcd"
+    gt_file = parent_dir + "gt_map.pcd"
 
     threshold = 0.2  # <-- tune this!
 
     print("Loading clouds...")
 
-    erasor_points = load_pcd(test_file)
+    testing_points = load_pcd(test_file)
     gt_points, gt_mask = load_pcd_with_intensity(gt_file)
-    #gt_points, gt_mask = load_pcd_with_binary_labels(gt_file)
-
 
     print("Computing prediction...")
 
-    pred_mask = evaluate_statistic(
-        erasor_points,
-        gt_points,
-        threshold
-    )
+    pred_mask = evaluate_statistic(testing_points, gt_points, threshold)
 
     print("Evaluating...")
 
     print_stats(pred_mask, gt_mask, threshold=0.5)
 
-    visualize_errors(gt_points, pred_mask, gt_mask)
+    statistic = visualize_errors(gt_points, pred_mask, gt_mask)
+
+    output_pcd = parent_dir + "statistics.pcd"
+
+    o3d.io.write_point_cloud(output_pcd, statistic, write_ascii=False)

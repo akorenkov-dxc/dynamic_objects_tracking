@@ -46,6 +46,39 @@ def transfer_labels(points_A, labels_A, points_B, positive_classes, radius):
     return labels_B
 
 
+def save_pcd_with_intensity(file_path, points, labels):
+    """
+    Save point cloud with labels stored as intensity field.
+
+    points: (N, 3)
+    labels: (N,)
+    """
+
+    # create tensor point cloud
+    pcd = o3d.t.geometry.PointCloud()
+
+    # set positions
+    pcd.point["positions"] = o3d.core.Tensor(
+        points,
+        dtype=o3d.core.Dtype.Float32
+    )
+
+    # set intensity (must be float32 in PCD)
+    intensity = labels.astype(np.float32).reshape(-1, 1)
+
+    pcd.point["intensity"] = o3d.core.Tensor(
+        intensity,
+        dtype=o3d.core.Dtype.Float32
+    )
+
+    # save as ASCII (optional)
+    o3d.t.io.write_point_cloud(
+        file_path,
+        pcd,
+        write_ascii=True
+    )
+
+
 def labels_to_colors(labels):
     """
     Convert binary labels to RGB colors.
@@ -96,7 +129,7 @@ if __name__ == "__main__":
     file_B = parent_dir + "mixed_map.pcd"    # unlabeled input (PCD)
     output_pcd = parent_dir + "gt_map.pcd"
 
-    positive_classes = [5, 7, 8, 9]
+    positive_classes = [16, 17, 18, 19]
     radius = 0.5
 
     # load data
@@ -113,7 +146,9 @@ if __name__ == "__main__":
     )
 
     # save result as PCD
-    save_pcd(output_pcd, points_B, labels_B)
+    #save_pcd(output_pcd, points_B, labels_B)
+
+    save_pcd_with_intensity(output_pcd, points_B, labels_B)
 
     logger.info("Point Cloud labeling finished ✅")
 

@@ -122,11 +122,16 @@ def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = 
     timer[9].stop()
 
     timer[10].start("Save motion map")
-
     global_motion_pcd = io.build_global_cloud_motion(accumulator)
     o3d.io.write_point_cloud(parent_dir + "global_motion.pcd", global_motion_pcd, write_ascii=True)
     logger.info("global_motion.pcd saved")
     timer[10].stop()
+
+    timer[11].start("Save static map")
+    global_motion_pcd = io.build_global_cloud_static(accumulator)
+    o3d.io.write_point_cloud(parent_dir + "global_static_map.pcd", global_motion_pcd, write_ascii=True)
+    logger.info("global_motion.pcd saved")
+    timer[11].stop()
 
     timer[0].stop()
     timer.print(title="Total", random_colors=True)
