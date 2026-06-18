@@ -1,163 +1,228 @@
 import numpy as np
 import logging
-import open3d as o3d
-from utils import io_clouds as io
-
-from scipy.spatial.distance import cdist
+from scipy.spatial import cKDTree
 
 logger = logging.getLogger("pipeline")
 
+class UnionFind:
+    def __init__(self):
+        self.parent = {}
+
+    def add(self, x):
+        if x not in self.parent:
+            self.parent[x] = x
+
+    def find(self, x):
+        if self.parent[x] != x:
+            self.parent[x] = self.find(self.parent[x])
+        return self.parent[x]
+
+    def union(self, a, b):
+        self.add(a)
+        self.add(b)
+        self.parent[self.find(a)] = self.find(b)
 
 class ObjectsAccumulator:
 
-    def __init__(self, threshold = 1.0):
-        self.threshold = threshold
+    def __init__(self, max_velocity = 10.0, frequency = 15,  min_valid_points=10):
+        self.threshold = max_velocity / frequency
+        self.min_valid_points = min_valid_points
         self.points = np.empty((0, 3))
-        self.labels = np.empty(0)
-        self.frames = []
+        self.labels = np.empty(0, dtype=int)
+        self.frames = np.empty(0, dtype=int)
+        self.object_labels = np.empty(0, dtype=int)
         self.objects = []
         logger.info("ClusterAccumulator created")
 
-    def cluster_distance_min(self, A, B):
-        dists = cdist(A, B)
-        return dists.min()
+    @staticmethod
+    def extract_clusters(points, labels, frames, min_points):
+        clusters = {}
 
-    def cluster_distance(self, c1, c2):
-        dist = np.linalg.norm(c1 - c2)
-        return dist
+        for i in range(len(points)):
+            key = (int(frames[i]), int(labels[i]))
 
-    def add_frame(self, points, frame_id):
+            clusters.setdefault(key, []).append(points[i])
 
-        self.points = np.vstack([self.points, points])
-        self.frames = np.concatenate((self.frames, frame_id))
+        # финализация
+        result = {}
 
-    def build_objects(self):
+        for key, pts in clusters.items():
+            pts = np.array(pts)
 
-        self.labels = np.array(o3d.geometry.PointCloud(o3d.utility.Vector3dVector(self.points)).cluster_dbscan(eps=1.0, min_points=10))
+            if len(pts) < min_points:
+                continue  # ✅ фильтр
 
-
-    def get_object(self, object_id):
-
-        object_frames = self.frames[self.labels == object_id]
-        object_points = self.points[self.labels == object_id]
-
-        centroids = np.empty((0, 3))
-        obj = {
-            "id": object_id,
-            "points": object_points,
-            "frames": object_frames,
-            "centroids": centroids
-        }
-
-        frames = np.array(obj["frames"])
-        points = obj["points"]
-
-        for frame_id in np.unique(frames):
-            pts = points[frames == frame_id]
-            centroid = np.mean(pts, axis=0)
-            centroids = np.vstack((centroids, centroid))
-
-        obj["centroids"] = centroids
-
-        return obj
-
-    def compute_velocities(self):
-
-        objects_descriptions = []
-
-        for object_id in np.unique(self.labels):
-
-            if (object_id < 0 ): # noised object
-                continue
-
-            obj = self.get_object(object_id)
-            centroids = obj["centroids"]
-            velocity, norm = compute_velocity(centroids)
-            speed = np.linalg.norm(velocity)
-            is_dynamic = self.is_dynamic(speed, norm)
-            object_description = {
-                "object_id": object_id,
-                "frames": obj["centroids"].shape[0],
-                "points": obj["points"].shape[0],
-                "position": centroids[-1],
-                "velocity": velocity,
-                "speed": speed  ,
-                "norm": norm,
-                "is_dynamic": is_dynamic
+            result[key] = {
+                "points": pts,
+                "centroid": pts.mean(axis=0),
+                "frame": key[0]
             }
 
-            objects_descriptions.append(object_description)
+        return result
 
-        self.objects = objects_descriptions
+    @staticmethod
+    def cluster_distance(c1, c2, method="centroid"):
 
-        # sort objects by velocity
-        sorted_velocities = sorted(
-            objects_descriptions,
-            key=lambda x: x["speed"],
-            reverse=True
+        if method == "centroid":
+            return np.linalg.norm(c1["centroid"] - c2["centroid"])
+
+        elif method == "min":
+            d = np.linalg.norm(
+                c1["points"][:, None] - c2["points"][None, :],
+                axis=2
+            )
+            return d.min()
+
+        else:
+            raise ValueError("Unknown method")
+
+    @staticmethod
+    def match_frames(clusters, threshold, dist_method="centroid"):
+
+        uf = UnionFind()
+
+        # группировка по фреймам
+        frame_clusters = {}
+        for key, c in clusters.items():
+            frame_clusters.setdefault(c["frame"], []).append((key, c))
+            uf.add(key)  # ✅ важно!
+
+        frames_sorted = sorted(frame_clusters.keys())
+
+        # проход по парам
+        for i in range(len(frames_sorted) - 1):
+
+            f1 = frames_sorted[i]
+            f2 = frames_sorted[i + 1]
+
+            group1 = frame_clusters[f1]
+            group2 = frame_clusters[f2]
+
+            if not group1 or not group2:
+                continue
+
+            c1_ids, c1 = zip(*group1)
+            c2_ids, c2 = zip(*group2)
+
+            centroids1 = np.array([c["centroid"] for c in c1])
+            centroids2 = np.array([c["centroid"] for c in c2])
+
+            tree2 = cKDTree(centroids2)
+            tree1 = cKDTree(centroids1)
+
+            # ближайшие соседи
+            dist12, idx12 = tree2.query(centroids1)
+            dist12 = np.atleast_1d(dist12)
+            idx12 = np.atleast_1d(idx12)
+            dist21, idx21 = tree1.query(centroids2)
+            dist21 = np.atleast_1d(dist21)
+            idx21 = np.atleast_1d(idx21)
+
+            for i1, (d, j) in enumerate(zip(dist12, idx12)):
+
+                if d > threshold:
+                    continue
+
+                # ✅ mutual check
+                if idx21[j] != i1:
+                    continue
+
+                key1 = c1_ids[i1]
+                key2 = c2_ids[j]
+
+                # дополнительная проверка расстояния (если не centroid)
+                if dist_method != "centroid":
+
+                    if len(c1[i1]["points"]) > 1000 or len(c2[j]["points"]) > 1000:
+                        raise RuntimeError("cluster_distance 'min' is too slow for large clusters")
+
+                    d = ObjectsAccumulator.cluster_distance(c1[i1], c2[j], dist_method)
+                    if d > threshold:
+                        continue
+
+                # ✅ объединение
+                uf.union(key1, key2)
+
+        return uf
+
+    @staticmethod
+    def extract_components(uf, clusters):
+
+        components = {}
+
+        for key in clusters.keys():
+            root = uf.find(key)
+            components.setdefault(root, []).append(key)
+
+        return list(components.values())
+
+    @staticmethod
+    def assign_objects(points, labels, frames, components):
+
+        object_labels = -np.ones(len(points), dtype=int)
+
+        cluster_to_obj = {}
+
+        for obj_id, comp in enumerate(components):
+            for key in comp:
+                cluster_to_obj[key] = obj_id
+
+        for i in range(len(points)):
+            key = (int(frames[i]), int(labels[i]))
+
+            if key in cluster_to_obj:
+                object_labels[i] = cluster_to_obj[key]
+
+        return object_labels
+
+    def build_objects(self, dist_method="centroid"):
+
+        if len(self.points) == 0:
+            self.object_labels = np.empty(0, dtype=int)
+            return self.object_labels
+
+        clusters = self.extract_clusters(
+            self.points,
+            self.labels,
+            self.frames,
+            self.min_valid_points
         )
 
-        for v in sorted_velocities:
-            object_id = v["object_id"]
-            speed_m_s = v["speed"]
-            if speed_m_s > self.threshold:
-                io.log_object(self, object_id)
+        uf = self.match_frames(
+            clusters,
+            self.threshold,
+            dist_method
+        )
 
-    def is_dynamic(self, speed, reliability, threshold = 1.0):
-        is_dynamic = False
-        if speed > threshold and reliability < 40:
-            is_dynamic = True
-        return is_dynamic
+        components = self.extract_components(uf, clusters)
 
-    def is_object_dynamic(self, id):
-        dynamic = self.objects[id]["is_dynamic"]
-        return dynamic
+        object_labels = self.assign_objects(
+            self.points,
+            self.labels,
+            self.frames,
+            components
+        )
+
+        self.objects = components
+
+        self.object_labels = object_labels
+
+        logger.info(f"Objects detected: {len(components)}")
 
 
-def compute_norms_and_filter(a):
-    b = np.linalg.norm(a, axis=1)
+    def add_frame(self, points, labels, frame_id):
 
-    # IQR filtering
-    q1 = np.percentile(b, 15)
-    q3 = np.percentile(b, 85)
-    iqr = q3 - q1
+        if len(points) == 0:
+            return
 
-    lower = q1 - 1.5 * iqr
-    upper = q3 + 1.5 * iqr
+        # добавляем точки
+        self.points = np.vstack((self.points, points))
 
-    mask = (b >= lower) & (b <= upper)
+        # добавляем labels
+        self.labels = np.concatenate((self.labels, labels))
 
-    return a[mask]
-#    return a
+        # добавляем frame_id для каждой точки
+        frame_ids = np.full(len(points), frame_id, dtype=int)
+        self.frames = np.concatenate((self.frames, frame_ids))
 
-# # m/sec
-def compute_velocity(positions, frequency = 15):
-
-    dt =  1 / frequency
-
-    if (positions.shape[0] < 15):
-        return np.zeros((3)), 0.0
-
-    # differences between consecutive positions
-    diffs = np.diff(positions, axis=0)   # shape: (T-1, 3)
-
-    filtered_diffs = compute_norms_and_filter(diffs)
-
-    #print(type(filtered_diffs))
-
-    # logger.info(str(positions))
-    # logger.info(str(diffs))
-
-    # velocity vectors
-    velocities = filtered_diffs / dt              # shape: (T-1, 3)
-
-    velocity = np.mean(velocities, axis=0)
-
-    # velocities: shape (N, 3)
-    cov_matrix = np.cov(velocities, rowvar=False)
-
-    # Frobenius norm
-    norm = np.linalg.norm(cov_matrix)
-
-    return velocity, norm
 
