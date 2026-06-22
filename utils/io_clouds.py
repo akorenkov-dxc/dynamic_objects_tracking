@@ -228,3 +228,234 @@ def log_object_min_distances(accumulator):
         for object_id2, (x2, cluster_ids2) in enumerate(objects.items()):
             distance = accumulator.get_object_centroid_distance(x1, x2)
             logger.debug(f"Object {object_id1}-{object_id2} distance = {distance}")
+            
+#===========================================
+def save_full_state_to_txt(accumulator, filename, object_ids=None):
+    """
+    Сохраняет состояние:
+    x y z label frame object_id
+
+    :param filename: путь к файлу
+    :param object_ids: список object_id (если None — сохраняем всё)
+    """
+
+    if len(accumulator.points) == 0:
+        logger.warning("No data to save")
+        return
+
+    if accumulator.object_labels is None or len(accumulator.object_labels) == 0:
+        raise RuntimeError("Run build_objects() before saving")
+
+    # ✅ маска валидных объектов
+    mask = accumulator.object_labels != -1
+
+    if object_ids is not None:
+        object_ids = set(object_ids)
+        mask &= np.isin(accumulator.object_labels, list(object_ids))
+
+    # ✅ применяем фильтр
+    points = accumulator.points[mask]
+    labels = accumulator.labels[mask]
+    frames = accumulator.frames[mask]
+    object_labels = accumulator.object_labels[mask]
+
+    if len(points) == 0:
+        logger.warning("No points match selected object_ids")
+        return
+
+    data = np.hstack((
+        points,
+        labels.reshape(-1, 1),
+        frames.reshape(-1, 1),
+        object_labels.reshape(-1, 1)
+    ))
+
+    np.savetxt(filename, data, fmt="%.6f %.6f %.6f %d %d %d")
+
+    logger.info(f"Saved {len(data)} points to {filename}")
+
+def load_full_state_from_txt(accumulator, filename, reset=True):
+    """
+    Загружает:
+    x y z label frame object_id
+    """
+
+    data = np.loadtxt(filename)
+
+    if data.ndim == 1:
+        data = data.reshape(1, -1)
+
+    if data.shape[1] != 6:
+        raise ValueError("Expected format: x y z label frame object_id")
+
+    points = data[:, :3].astype(np.float32)
+    labels = data[:, 3].astype(int)
+    frames = data[:, 4].astype(int)
+    object_labels = data[:, 5].astype(int)
+
+    if reset:
+        accumulator.points = points
+        accumulator.labels = labels
+        accumulator.frames = frames
+        accumulator.object_labels = object_labels
+    else:
+        accumulator.points = np.vstack((accumulator.points, points))
+        accumulator.labels = np.concatenate((accumulator.labels, labels))
+        accumulator.frames = np.concatenate((accumulator.frames, frames))
+        accumulator.object_labels = np.concatenate((accumulator.object_labels, object_labels))
+
+    logger.info(f"Loaded {len(points)} points from {filename}")
+
+def save_object_clusters_to_pcd(self, filename, object_ids=None):
+    """
+    Сохраняет кластеры выбранных объектов в PCD:
+    x y z rgb
+
+    Каждый кластер имеет уникальный цвет
+    """
+
+    if not self.objects:
+        raise RuntimeError("Call build_objects() first")
+
+    # какие объекты берем
+    if object_ids is None:
+        selected_objects = set(range(len(self.objects)))
+    else:
+        selected_objects = set(object_ids)
+
+    cluster_to_id = {}
+    cluster_id = 0
+    selected_keys = set()
+
+    # собираем кластеры
+    for obj_id, comp in enumerate(self.objects):
+        if obj_id not in selected_objects:
+            continue
+
+        for key in comp:
+            cluster_to_id[key] = cluster_id
+            selected_keys.add(key)
+            cluster_id += 1
+
+    if cluster_id == 0:
+        logger.warning("No clusters to save")
+        return
+
+    # ✅ генерируем цвета
+    rng = np.random.default_rng(42)
+    colors = rng.integers(0, 255, size=(cluster_id, 3), dtype=np.uint8)
+
+    # ✅ сбор данных
+    xyz = []
+    rgb = []
+
+    for i in range(len(self.points)):
+        key = (int(self.frames[i]), int(self.labels[i]))
+
+        if key not in selected_keys:
+            continue
+
+        cid = cluster_to_id[key]
+
+        x, y, z = self.points[i]
+        r, g, b = colors[cid]
+
+        # PCD использует packed float RGB
+        rgb_packed = (int(r) << 16) | (int(g) << 8) | int(b)
+
+        xyz.append([x, y, z])
+        rgb.append(rgb_packed)
+
+    xyz = np.array(xyz, dtype=np.float32)
+    rgb = np.array(rgb, dtype=np.uint32)
+
+    n = len(xyz)
+
+    # ✅ запись PCD
+    with open(filename, "w") as f:
+        f.write("# .PCD v0.7 - Point Cloud Data file\n")
+        f.write("VERSION 0.7\n")
+        f.write("FIELDS x y z rgb\n")
+        f.write("SIZE 4 4 4 4\n")
+        f.write("TYPE F F F U\n")
+        f.write("COUNT 1 1 1 1\n")
+        f.write(f"WIDTH {n}\n")
+        f.write("HEIGHT 1\n")
+        f.write("VIEWPOINT 0 0 0 1 0 0 0\n")
+        f.write(f"POINTS {n}\n")
+        f.write("DATA ascii\n")
+
+        for i in range(n):
+            f.write(f"{xyz[i, 0]} {xyz[i, 1]} {xyz[i, 2]} {rgb[i]}\n")
+
+    logger.info(f"Saved {n} points from {cluster_id} clusters to {filename}")
+
+def save_centroids_to_txt(accumulator, filename, object_ids=None):
+
+    if not hasattr(accumulator, "clusters"):
+        raise RuntimeError("Run build_objects() first.")
+
+    clusters = accumulator.clusters
+    components = accumulator.objects
+
+    # ✅ строим mapping cluster → object_id
+    cluster_to_obj = {}
+
+    for obj_id, comp in enumerate(components):
+        for key in comp:
+            cluster_to_obj[key] = obj_id
+
+    if object_ids is not None:
+        object_ids = set(object_ids)
+
+    rows = []
+
+    for key, c in clusters.items():
+
+        # ✅ только те кластеры, которые попали в объекты
+        if key not in cluster_to_obj:
+            continue
+
+        obj_id = cluster_to_obj[key]
+
+        if object_ids is not None and obj_id not in object_ids:
+            continue
+
+        centroid = c["centroid"]
+        frame = c["frame"]
+
+        rows.append([
+            centroid[0],
+            centroid[1],
+            centroid[2],
+            frame,
+            key[1],   # label
+            obj_id
+        ])
+
+    if len(rows) == 0:
+        logger.warning("No centroids to save")
+        return
+
+    rows = np.array(rows)
+
+    data = np.column_stack([
+        rows[:, 0],
+        rows[:, 1],
+        rows[:, 2],
+        rows[:, 3].astype(int),
+        rows[:, 4].astype(int),
+        rows[:, 5].astype(int),
+    ])
+
+    # ✅ сортировка: frame → object → label
+    order = np.lexsort((data[:, 4], data[:, 5], data[:, 3]))
+    data = data[order]
+
+    np.savetxt(
+        filename,
+        data,
+        fmt="%.6f %.6f %.6f %d %d %d"
+    )
+
+    logger.info(f"Saved {len(data)} centroids to {filename}")
