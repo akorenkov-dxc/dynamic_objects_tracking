@@ -115,7 +115,7 @@ def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = 
     timer[7].stop()
 
     timer[8].start("Compute velocities")
-    #accumulator.compute_velocities()
+    accumulator.compute_velocities()
     timer[8].stop()
     #
     # timer[9].start("Save motion map")
