@@ -2,7 +2,7 @@ import numpy as np
 import logging
 from scipy.spatial import cKDTree
 from collections import defaultdict
-from utils.io_clouds import save_full_state_to_txt, save_object_clusters_to_pcd, save_centroids_to_txt
+from utils.io_clouds import save_full_state_to_txt, save_object_clusters_to_pcd, save_centroids_to_txt, log_object
 
 logger = logging.getLogger("pipeline")
 
@@ -99,8 +99,8 @@ class ObjectsAccumulator:
 
             result[key] = {
                 "points": pts,
-                #"centroid": pts.mean(axis=0),
-                "centroid": ObjectsAccumulator.spatial_median(pts),
+                "centroid": pts.mean(axis=0),
+                #"centroid": ObjectsAccumulator.spatial_median(pts),
                 "frame": key[0]
             }
 
@@ -312,11 +312,38 @@ class ObjectsAccumulator:
         frame_ids = np.full(len(points), frame_id, dtype=int)
         self.frames = np.concatenate((self.frames, frame_ids))
 
+    def get_object(self, object_id):
+
+        mask = self.object_labels == object_id
+
+        object_frames = self.frames[mask]
+        object_points = self.points[mask]
+
+        centroids = np.empty((0, 3))
+        obj = {
+            "id": object_id,
+            "points": object_points,
+            "frames": object_frames,
+            "centroids": centroids
+        }
+
+        frames = np.array(obj["frames"])
+        points = obj["points"]
+
+        for frame_id in np.unique(frames):
+            pts = points[frames == frame_id]
+            centroid = np.mean(pts, axis=0)
+            centroids = np.vstack((centroids, centroid))
+
+        obj["centroids"] = centroids
+
+        return obj
+
     def compute_velocities(self):
 
         objects_descriptions = []
 
-        for object_id in np.unique(self.labels):
+        for object_id in np.unique(self.object_labels):
 
             if (object_id < 0 ): # noised object
                 continue
@@ -351,8 +378,8 @@ class ObjectsAccumulator:
         for v in sorted_velocities:
             object_id = v["object_id"]
             speed_m_s = v["speed"]
-            if speed_m_s > self.threshold:
-                io.log_object(self, object_id)
+            if speed_m_s > 0.5 * self.threshold or v["is_dynamic"]:
+                log_object(self, object_id)
 
     def is_dynamic(self, speed, reliability, threshold = 1.0):
         is_dynamic = False

@@ -3,7 +3,6 @@ import numpy as np
 import open3d as o3d
 import dztimer
 
-from typing import Iterator, Tuple
 from utils import io_clouds as io
 from src.object_tracking.objects import ObjectsAccumulator
 from utils.logger_config import setup_logger
@@ -117,20 +116,20 @@ def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = 
     timer[8].start("Compute velocities")
     accumulator.compute_velocities()
     timer[8].stop()
-    #
-    # timer[9].start("Save motion map")
-    # global_motion_pcd = io.build_global_cloud_motion(accumulator)
-    # global_motion = pathlib.Path(parent_dir) / "global_motion.pcd"
-    # o3d.io.write_point_cloud(global_motion, global_motion_pcd, write_ascii=True)
-    # logger.info("global_motion.pcd saved")
-    # timer[9].stop()
-    #
-    # timer[10].start("Save static map")
-    # global_static_pcd = io.build_global_cloud_static(accumulator)
-    # global_static = pathlib.Path(parent_dir) / "global_static.pcd"
-    # o3d.io.write_point_cloud(global_static, global_static_pcd, write_ascii=True)
-    # logger.info("global_static.pcd saved")
-    # timer[10].stop()
+
+    timer[9].start("Save motion map")
+    global_motion_pcd = io.build_global_cloud_motion(accumulator)
+    global_motion = pathlib.Path(parent_dir) / "global_motion.pcd"
+    o3d.io.write_point_cloud(global_motion, global_motion_pcd, write_ascii=True)
+    logger.info("global_motion.pcd saved")
+    timer[9].stop()
+
+    timer[10].start("Save static map")
+    global_static_pcd = io.build_global_cloud_static(accumulator)
+    global_static = pathlib.Path(parent_dir) / "global_static.pcd"
+    o3d.io.write_point_cloud(global_static, global_static_pcd, write_ascii=True)
+    logger.info("global_static.pcd saved")
+    timer[10].stop()
 
     timer[0].stop()
     timer.print(title="Total", random_colors=True)

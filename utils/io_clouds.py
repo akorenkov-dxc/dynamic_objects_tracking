@@ -17,7 +17,7 @@ def get_colors(labels) -> o3d.utility.Vector3dVector:
 
 def build_global_cloud_motion(accumulator):
 
-    labels = accumulator.labels
+    labels = accumulator.object_labels
     colors = []
 
     for label in labels:
@@ -150,7 +150,7 @@ def save_global_map_txt(accumulator, output_dir =""):
     filename = output_dir + "/global_map.txt"
 
     points = accumulator.points
-    labels = accumulator.labels
+    labels = accumulator.object_labels
 
     with open(filename, "w") as f:
 
