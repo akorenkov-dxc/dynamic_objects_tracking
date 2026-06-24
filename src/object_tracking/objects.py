@@ -2,10 +2,9 @@ import numpy as np
 import logging
 from scipy.spatial import cKDTree
 from collections import defaultdict
-from utils.io_clouds import save_full_state_to_txt, save_object_clusters_to_pcd, save_centroids_to_txt, log_object
+from utils.io_clouds import log_object
 
 logger = logging.getLogger("pipeline")
-
 
 # ==========================
 # Union-Find
@@ -142,31 +141,33 @@ class ObjectsAccumulator:
 
         # ✅ теперь учитываем gap
         for i in range(len(frames_sorted)):
+            frame1 = frames_sorted[i]
+            group1 = frame_clusters[frame1]
+            if not group1:
+                continue
+            c1_ids, c1 = zip(*group1)
+            centroids1 = np.array([c["centroid"] for c in c1])
+            tree1 = cKDTree(centroids1)
             for j in range(i + 1, len(frames_sorted)):
 
-                f1 = frames_sorted[i]
-                f2 = frames_sorted[j]
+                frame2 = frames_sorted[j]
 
-                gap = f2 - f1
+                gap = frame2 - frame1
 
                 # ✅ ограничение по gap
                 if gap <= 0 or gap > max_frame_gap:
                     break  # ✅ дальше только больше gap
 
-                group1 = frame_clusters[f1]
-                group2 = frame_clusters[f2]
+                group2 = frame_clusters[frame2]
 
-                if not group1 or not group2:
+                if not group2:
                     continue
 
-                c1_ids, c1 = zip(*group1)
                 c2_ids, c2 = zip(*group2)
 
-                centroids1 = np.array([c["centroid"] for c in c1])
                 centroids2 = np.array([c["centroid"] for c in c2])
 
                 tree2 = cKDTree(centroids2)
-                tree1 = cKDTree(centroids1)
 
                 dist12, idx12 = tree2.query(centroids1)
                 dist21, idx21 = tree1.query(centroids2)
@@ -290,12 +291,6 @@ class ObjectsAccumulator:
                 key=lambda x: x["frame"]
             )
 
-        # save_full_state_to_txt(self,"saved_clusters.txt", [22,8,12,23,14,20,17,13,15,11,9,2,7,19,5,3,1,25,41])
-        # save_centroids_to_txt(self, "saved_centroids.txt", [22, 8, 12, 23, 14, 20, 17, 13, 15, 11, 9, 2, 7, 19, 5, 3, 1, 25, 41])
-        save_full_state_to_txt(self,"saved_clusters.txt")
-        save_centroids_to_txt(self, "saved_centroids.txt")
-        #save_object_clusters_to_pcd(self,"saved_clusters.pcd", [22,8,12,23,14,20,17,13,15,11,9,2,7,19,5,3,1,25,41])
-
         return self.object_labels
 
     # ==========================
@@ -406,9 +401,8 @@ def compute_norms_and_filter(a):
     mask = (b >= lower) & (b <= upper)
 
     return a[mask]
-#    return a
 
-# # m/sec
+# m/sec
 def compute_velocity(positions, frequency = 15):
 
     dt =  1 / frequency

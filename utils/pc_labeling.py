@@ -1,7 +1,9 @@
 import numpy as np
 import open3d as o3d
+import argparse
 from scipy.spatial import cKDTree
 from utils.logger_config import setup_console_logger
+from pathlib import Path
 
 logger = setup_console_logger()
 
@@ -123,13 +125,52 @@ if __name__ == "__main__":
 
     logger.info("Point Cloud labeling started")
 
-    parent_dir = "../../data/00/"
+    parser = argparse.ArgumentParser(description="Point Cloud labeling")
 
-    file_A = parent_dir + "global_map.txt"   # labeled input
-    file_B = parent_dir + "mixed_map.pcd"    # unlabeled input (PCD)
-    output_pcd = parent_dir + "gt_map.pcd"
+    parser.add_argument(
+        "--parent-dir",
+        type=str,
+        default="../../data/00/",
+        help="Base path for dataset directories"
+    )
 
-    positive_classes = [16, 17, 18, 19]
+    parser.add_argument(
+        "--labeled-input",
+        type=str,
+        default="global_map.txt",
+        help="labeled input"
+    )
+    parser.add_argument(
+        "--unlabeled-input",
+        type=str,
+        default="mixed_map.pcd",
+        help="unlabeled input (PCD)"
+    )
+
+    parser.add_argument(
+        "--output-pcd",
+        type=str,
+        default="gt_map.pcd",
+        help="output (PCD)"
+    )
+
+    parser.add_argument(
+    "--positive_classes",
+        type = int,
+        nargs = "+",  # ✅ принимает список
+        default = [30, 31, 32, 33]
+    )
+
+
+    args = parser.parse_args()
+
+    parent_dir = Path(args.parent_dir)
+
+    file_A = parent_dir /  args.labeled_input    # labeled input
+    file_B = parent_dir / args.unlabeled_input   # unlabeled input (PCD)
+    output_pcd = parent_dir / args.output_pcd
+
+    positive_classes = args.positive_classes
     radius = 0.5
 
     # load data

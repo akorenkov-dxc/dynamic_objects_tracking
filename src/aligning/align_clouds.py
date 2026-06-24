@@ -80,8 +80,6 @@ def pose_to_T(meta):
     return T
 
 def write_to_bin(points: np.ndarray, filename: Path):
-    # Convert to NumPy (XYZ)
-    points = np.asarray(pcd.points, dtype=np.float32)
 
     # Add intensity = 0.0
     intensity = np.zeros((points.shape[0], 1), dtype=np.float32)

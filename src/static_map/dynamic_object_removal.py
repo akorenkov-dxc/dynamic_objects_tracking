@@ -10,6 +10,10 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass
 from collections import Counter
+from typing import Iterator, Tuple
+from pathlib import Path
+
+import argparse
 import numpy as np
 import open3d as o3d
 import dztimer
@@ -84,61 +88,6 @@ def move_dense_queries_to_points(points, queries,
 
     return new_points, queries_keep
 
-def test_reverse():
-    # define data and query points
-    points = np.array([
-        [0.1, 0.1, 0.1],
-        [0.9, 0.9, 0.9],
-        [0.5, 0.5, 0.5],
-        [1.7, 1.7, 1.7],
-        [1.8, 1.8, 1.8],
-        [0.3, 2.4, 1.4]], dtype=np.float32)
-
-    queries = np.array([
-        [1.0, 1.0, 1.0],
-        [0.5, 2.0, 2.0],
-        [0.5, 2.1, 2.1],
-        [100, 100, 100],
-    ], dtype=np.float32)
-
-    static_points, dynamic_points = move_dense_queries_to_points(points, queries, 1.0, 1)
-
-    print(static_points)
-    print(dynamic_points)
-
-
-def test_nearest_neighbor_search():
-    # define data and query points
-    points = np.array([
-        [0.1, 0.1, 0.1],
-        [0.9, 0.9, 0.9],
-        [0.5, 0.5, 0.5],
-        [1.7, 1.7, 1.7],
-        [1.8, 1.8, 1.8],
-        [0.3, 2.4, 1.4]], dtype=np.float32)
-
-    queries = np.array([
-        [1.0, 1.0, 1.0],
-        [0.5, 2.0, 2.0],
-        [0.5, 2.1, 2.1],
-        [100, 100, 100],
-    ], dtype=np.float32)
-
-    nns = o3d.core.nns.NearestNeighborSearch(points)
-    nns.fixed_radius_index(radius=1.0)
-
-    neighbors_index, neighbors_distance, neighbors_splits = nns.fixed_radius_search(queries, radius=1.0, sort=True)
-
-    print(neighbors_index)
-    print(neighbors_distance)
-    print(neighbors_splits)
-
-    for i, (start_i, end_i) in enumerate(zip(neighbors_splits, neighbors_splits[1:])):
-        start_i = start_i.item()
-        end_i = end_i.item()
-        print(f"query_point {i} has the neighbors {neighbors_index[start_i:end_i].numpy()} "
-              f"with squared distances {neighbors_distance[start_i:end_i].numpy()}")
-
 def np_points_2_point_cloud(points: np.ndarray):
     pcd = o3d.geometry.PointCloud()
     pcd.points = o3d.utility.Vector3dVector(points)
@@ -194,7 +143,86 @@ class TemporalConsistencyFilter:
         return points[keep_mask], points[np.logical_not(keep_mask)]
 
 
+def iter_input_dir(input_dir: str) -> Iterator[Tuple[str, np.ndarray]]:
+    input_path = Path(input_dir)
+    pcd_files = sorted(input_path.glob("*.pcd"))
+    for pcd_file in pcd_files:
+        stem = pcd_file.stem
+        # --- read point cloud ---
+        pcd = o3d.io.read_point_cloud(pcd_file)
+        points = np.asarray(pcd.points)
+        yield stem, points
+
+
 if __name__ == '__main__':
-    # temporal_filter = TemporalConsistencyFilter()
-    test_nearest_neighbor_search()
-    test_reverse()
+
+    parser = argparse.ArgumentParser(description="Temporal dynamic object removal")
+    parser.add_argument(
+        "--parent-dir",
+        type=str,
+        default="../../../data/00/",
+        help="Base path for dataset directories"
+    )
+    parser.add_argument(
+        "--input-dir",
+        type=str,
+        default=None,
+        help="Input PCD directory (overrides --parent-dir)"
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=str,
+        default=None,
+        help="Output directory for processed PCD files"
+    )
+    parser.add_argument(
+        "--save-static",
+        action="store_true",
+        help="Also save global static and dynamic maps"
+    )
+    args = parser.parse_args()
+
+    parent_dir = Path(args.parent_dir)
+    input_dir = Path(args.input_dir) if args.input_dir else parent_dir / "pcd"
+    output_dir = Path(args.output_dir) if args.output_dir else parent_dir / "res"
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    timer.start("Dynamic Object Removal")
+
+    temporal_filter = TemporalConsistencyFilter()
+
+    mixed_map = o3d.geometry.PointCloud()
+    static_map = o3d.geometry.PointCloud()
+    dynamic_map = o3d.geometry.PointCloud()
+
+    for idx, (stem, points) in enumerate(iter_input_dir(input_dir)):
+
+        static_filtered, dynamic_filtered = temporal_filter.filter(points)
+        if len(static_filtered) == 0:
+            continue
+
+        static_points, dynamic_points = move_dense_queries_to_points(static_filtered, dynamic_filtered)
+        # static_points = static_filtered
+        # dynamic_points = dynamic_filtered
+
+        mixed_pcd = np_points_2_point_cloud(points)
+        static_pcd = np_points_2_point_cloud(static_points)
+        dynamic_pcd = np_points_2_point_cloud(dynamic_points)
+
+        filename = output_dir / f"{stem}.pcd"
+        print("processed = ", filename)
+
+        #o3d.io.write_point_cloud(Path(filename), static_pcd, write_ascii = True)
+        o3d.io.write_point_cloud(Path(filename), dynamic_pcd, write_ascii=True)
+
+        mixed_map += mixed_pcd
+        static_map += static_pcd
+        dynamic_map += dynamic_pcd
+
+    o3d.io.write_point_cloud(Path(parent_dir / "mixed_map.pcd"), mixed_map, write_ascii=True)
+    o3d.io.write_point_cloud(Path(parent_dir / "static_map.pcd"), static_map, write_ascii=True)
+    o3d.io.write_point_cloud(Path(parent_dir / "dynamic_map.pcd"), dynamic_map, write_ascii=True)
+
+    timer.stop()
+    timer.print(title="Total", random_colors=True)

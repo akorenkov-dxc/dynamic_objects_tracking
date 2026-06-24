@@ -38,11 +38,11 @@ def build_global_cloud_motion(accumulator):
 def build_global_cloud_static(accumulator):
 
     points = accumulator.points
-    labels = np.asarray(accumulator.labels)
+    labels = np.asarray(accumulator.object_labels)
 
     # mask: только НЕ динамические
     static_mask = np.array([
-        accumulator.is_object_dynamic(l) for l in labels
+        not accumulator.is_object_dynamic(l) for l in labels
     ])
 
     static_points = points[static_mask]
@@ -142,12 +142,11 @@ def build_global_cloud(accumulator):
     return pcd
 
 
-def save_global_map_txt(accumulator, output_dir =""):
+def save_global_map_txt(accumulator, output_dir):
 
-    output_path = pathlib.Path(output_dir)
-    output_path.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
 
-    filename = output_dir + "/global_map.txt"
+    filename = output_dir / "global_map.txt"
 
     points = accumulator.points
     labels = accumulator.object_labels
@@ -159,6 +158,8 @@ def save_global_map_txt(accumulator, output_dir =""):
             f.write(line)
 
 def log_objects(accumulator):
+
+    objects = accumulator.objects
 
     for object_id, (x, cluster_ids) in enumerate(objects.items()):
 
@@ -200,37 +201,15 @@ def log_object(accumulator, object_id):
     # for i, centroid in enumerate(obj["centroids"]):
     #     logger.info(f"#{i} {centroid}")
 
-def log_objects_centroid_distance(accumulator, object_id1, object_id2):
-
-    distance = accumulator.get_objects_centroid_distance(object_id1, object_id2)
-
-    logger.debug(f"Object {object_id1}-{object_id2} distance = {distance}")
-
 def log_objects_min_distance(accumulator, object_id1, object_id2):
 
     distance = accumulator.get_objects_min_distance(object_id1, object_id2)
 
     logger.debug(f"Object {object_id1}-{object_id2} distance = {distance}")
 
-
-def log_object_distances(accumulator):
-    objects = accumulator.get_objects()
-
-    for object_id1, (x1, cluster_ids1) in enumerate(objects.items()):
-        for object_id2, (x2, cluster_ids2) in enumerate(objects.items()):
-            distance = accumulator.get_object_centroid_distance(x1, x2)
-            logger.debug(f"Object {object_id1}-{object_id2} distance = {distance}")
-
-def log_object_min_distances(accumulator):
-    objects = accumulator.get_objects()
-
-    for object_id1, (x1, cluster_ids1) in enumerate(objects.items()):
-        for object_id2, (x2, cluster_ids2) in enumerate(objects.items()):
-            distance = accumulator.get_object_centroid_distance(x1, x2)
-            logger.debug(f"Object {object_id1}-{object_id2} distance = {distance}")
             
 #===========================================
-def save_full_state_to_txt(accumulator, filename, object_ids=None):
+def save_full_state_to_txt(accumulator, filename = "saved_clusters.txt", object_ids=None):
     """
     Сохраняет состояние:
     x y z label frame object_id
@@ -390,7 +369,7 @@ def save_object_clusters_to_pcd(self, filename, object_ids=None):
 
     logger.info(f"Saved {n} points from {cluster_id} clusters to {filename}")
 
-def save_centroids_to_txt(accumulator, filename, object_ids=None):
+def save_centroids_to_txt(accumulator, filename = "saved_centroids.txt", object_ids=None):
 
     if not hasattr(accumulator, "clusters"):
         raise RuntimeError("Run build_objects() first.")

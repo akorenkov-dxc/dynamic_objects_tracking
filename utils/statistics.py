@@ -1,9 +1,9 @@
-from idlelib import testing
-
 import numpy as np
 import open3d as o3d
-from scipy.spatial import cKDTree
+import argparse
 
+from scipy.spatial import cKDTree
+from pathlib import Path
 
 # ===== LOADERS =====
 
@@ -60,18 +60,26 @@ def load_pcd_with_binary_labels(file_path):
 
 
 # ===== CORE =====
+#  testing_points MUST be only DYNAMIC!!!
+def evaluate_statistic(dynamic_points, gt_points, threshold, testing_dynamic_points = True):
 
-def evaluate_statistic(testing_points, gt_points, threshold):
-    """
-    For each GT point:
-    - if close to TESTING cloud -> static (0)
-    - if far -> removed -> dynamic (1)
-    """
-
-    tree = cKDTree(testing_points)
+    tree = cKDTree(dynamic_points)
     distances, _ = tree.query(gt_points, k=1)
 
-    pred_mask = (distances > threshold).astype(int)
+    if testing_dynamic_points:
+        """
+        For each GT point:
+        - if close to TESTING cloud -> dynamic (1)
+        - if far -> removed -> static (0)
+        """
+        pred_mask = (distances < threshold).astype(int)
+    else:
+        """
+        For each GT point:
+        - if close to TESTING cloud -> static (0)
+        - if far -> removed -> dynamic (1)
+        """
+        pred_mask = (distances > threshold).astype(int)
 
     return pred_mask
 
@@ -178,6 +186,35 @@ def print_stats(predicted_class_probabilities, gt_class, threshold = 0.5):
 # ===== MAIN =====
 if __name__ == "__main__":
 
+    parser = argparse.ArgumentParser(description="Statistics")
+
+    parser.add_argument(
+        "--parent-dir",
+        type=str,
+        default="../../test/loxo/",
+        help="Base path for dataset directories"
+    )
+    parser.add_argument(
+        "--test-file",
+        type=str,
+        default="dynamic_map.pcd",
+        help="Test File"
+    )
+    parser.add_argument(
+        "--ground-truth-file",
+        type=str,
+        default="gt_map.pcd",
+        help="Ground Truth File"
+    )
+
+    parser.add_argument(
+        "--dynamic-map-testing-file",
+        type=bool,
+        default=True,
+        help="Type of testing file: static or dynamic points"
+    )
+
+    args = parser.parse_args()
     #============= KITTI ============
     #parent_dir = "../../test/kitti/"
     #gt_file = parent_dir + "gt_cloud.pcd"
@@ -187,9 +224,10 @@ if __name__ == "__main__":
     #test_file = parent_dir + "beautymap_output.pcd"
     #test_file = parent_dir + "dynablox_output.pcd"
     # ============= LOXO ============
-    parent_dir = "../../test/loxo/"
-    test_file = parent_dir + "global_static_map.pcd"
-    gt_file = parent_dir + "gt_map.pcd"
+    parent_dir = Path(args.parent_dir)
+    test_file = parent_dir / Path(args.test_file)
+    gt_file = parent_dir / Path(args.ground_truth_file)
+    testing_dynamic_file = args.dynamic_map_testing_file
 
     threshold = 0.2  # <-- tune this!
 
@@ -200,7 +238,9 @@ if __name__ == "__main__":
 
     print("Computing prediction...")
 
-    pred_mask = evaluate_statistic(testing_points, gt_points, threshold)
+    # The last parameter must be consistent with test_file: it contains only static or dynamic points.
+    # True: dynamic points; False: static points
+    pred_mask = evaluate_statistic(testing_points, gt_points, threshold, testing_dynamic_file)
 
     print("Evaluating...")
 
@@ -208,6 +248,6 @@ if __name__ == "__main__":
 
     statistic = visualize_errors(gt_points, pred_mask, gt_mask)
 
-    output_pcd = parent_dir + "statistics.pcd"
+    output_pcd = parent_dir / "statistics.pcd"
 
-    o3d.io.write_point_cloud(output_pcd, statistic, write_ascii=False)
+    o3d.io.write_point_cloud(output_pcd, statistic, write_ascii=True)

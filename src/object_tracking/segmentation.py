@@ -1,8 +1,9 @@
-import pathlib
 import numpy as np
 import open3d as o3d
+import argparse
 import dztimer
 
+from pathlib import Path
 from utils import io_clouds as io
 from src.object_tracking.objects import ObjectsAccumulator
 from utils.logger_config import setup_logger
@@ -11,9 +12,8 @@ logger = setup_logger()
 
 timer = dztimer.Timing()
 
-def iter_input_dir(input_dir: str):
-    input_path = pathlib.Path(input_dir)
-    pcd_files = sorted(input_path.glob("*.pcd"))
+def iter_input_dir(input_dir):
+    pcd_files = sorted(input_dir.glob("*.pcd"))
     for pcd_file in pcd_files:
         stem = pcd_file.stem
         # --- read point cloud ---
@@ -59,10 +59,9 @@ def process_frame(pcd, frame_id, eps=0.5, min_points=10):
     return filtered_points, filtered_labels, int(frame_id)
 
 
-def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = ""):
+def process_frames(parent_dir, input_dir, output_dir):
 
-    output_path = pathlib.Path(output_dir)
-    output_path.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
 
     accumulator = ObjectsAccumulator()
 
@@ -84,7 +83,7 @@ def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = 
         timer[2].stop()
 
         timer[3].start("Save")
-        out_file = pathlib.Path(output_dir) / filename
+        out_file = Path(output_dir) / filename
         io.save_pcd(points, labels, out_file)
         timer[3].stop()
 
@@ -96,6 +95,11 @@ def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = 
 
     timer[4].start("Build Connected Components")
     accumulator.build_objects()
+    # save_full_state_to_txt(accumulator,"saved_clusters.txt", [22,8,12,23,14,20,17,13,15,11,9,2,7,19,5,3,1,25,41])
+    # save_centroids_to_txt(accumulator, "saved_centroids.txt", [22, 8, 12, 23, 14, 20, 17, 13, 15, 11, 9, 2, 7, 19, 5, 3, 1, 25, 41])
+    io.save_full_state_to_txt(accumulator)
+    io.save_centroids_to_txt(accumulator)
+    # save_object_clusters_to_pcd(self,"saved_clusters.pcd", [22,8,12,23,14,20,17,13,15,11,9,2,7,19,5,3,1,25,41])
     timer[4].stop()
 
     timer[5].start("Build Global Map")
@@ -103,7 +107,7 @@ def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = 
     timer[5].stop()
 
     timer[6].start("Save Global Map")
-    global_map = pathlib.Path(parent_dir) / "global_map.pcd"
+    global_map = parent_dir / "global_map.pcd"
     o3d.io.write_point_cloud(global_map, global_pcd, write_ascii=True)
     logger.info("global_map.pcd saved")
     timer[6].stop()
@@ -119,14 +123,14 @@ def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = 
 
     timer[9].start("Save motion map")
     global_motion_pcd = io.build_global_cloud_motion(accumulator)
-    global_motion = pathlib.Path(parent_dir) / "global_motion.pcd"
+    global_motion = parent_dir / "global_motion.pcd"
     o3d.io.write_point_cloud(global_motion, global_motion_pcd, write_ascii=True)
     logger.info("global_motion.pcd saved")
     timer[9].stop()
 
     timer[10].start("Save static map")
     global_static_pcd = io.build_global_cloud_static(accumulator)
-    global_static = pathlib.Path(parent_dir) / "global_static.pcd"
+    global_static = parent_dir / "global_static.pcd"
     o3d.io.write_point_cloud(global_static, global_static_pcd, write_ascii=True)
     logger.info("global_static.pcd saved")
     timer[10].stop()
@@ -137,9 +141,33 @@ def process_frames(parent_dir: str = "", input_dir: str = "", output_dir: str = 
 if __name__ == '__main__':
     logger.info("Main started")
 
-    parent_dir = "../../../data/00/"
-    input_dir = parent_dir + "res/"
-    output_dir = parent_dir + "seg/"
+    parser = argparse.ArgumentParser(description="Object segmentation and tracking")
+
+    parser.add_argument(
+        "--parent-dir",
+        type=str,
+        default="../../../data/00/",
+        help="Base path for dataset directories"
+    )
+    parser.add_argument(
+        "--input-dir",
+        type=str,
+        default=None,
+        help="Input PCD directory (overrides --parent-dir)"
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=str,
+        default=None,
+        help="Output directory for processed PCD files"
+    )
+
+    args = parser.parse_args()
+
+    parent_dir = Path(args.parent_dir)
+    input_dir = Path(args.input_dir) if args.input_dir else parent_dir / "res"
+    output_dir = Path(args.output_dir) if args.output_dir else parent_dir / "seg"
 
     process_frames(parent_dir, input_dir, output_dir)
+
     logger.info("Main finished")
