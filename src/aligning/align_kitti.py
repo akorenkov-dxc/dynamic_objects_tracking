@@ -136,31 +136,31 @@ aligned_clouds = []
 aligned_clouds_0 = []
 view_points = [pose_to_t_and_q(np.eye(4))]
 
-T0_inv = None  # инверсия позы первого кадра
+T0_inv = None  # Pose inversion of the first frame
 
 for idx, (stem, points, meta) in enumerate(iter_clouds_with_metadata(input_dir)):
 
     print(" file " + str(idx))
 
-    # --- создать Open3D cloud ---
+    # --- create Open3D cloud ---
     xyz = points[:, :3]
     pcd = o3d.geometry.PointCloud()
     pcd.points = o3d.utility.Vector3dVector(xyz)
     pcd_0 = o3d.geometry.PointCloud()
     pcd_0.points = o3d.utility.Vector3dVector(xyz)
 
-    # --- получить глобальную позу ---
+    # --- get global pose ---
     Ti = pose_to_T(meta)
 
     if idx == 0:
-        # первый кадр — он и есть начало координат
+        # the first frame is the origin
         T0_inv = np.linalg.inv(Ti)
-        pcd.paint_uniform_color([1, 0, 0])  # красный
+        pcd.paint_uniform_color([1, 0, 0])  # red
     else:
-        # привести в систему координат первого кадра
+        # to origin coord system
         Ti_to_T0 = T0_inv @ Ti
         pcd.transform(Ti_to_T0)
-        pcd.paint_uniform_color([0, 1, 0])  # зелёный
+        pcd.paint_uniform_color([0, 1, 0])  # green
         view_points.append(pose_to_t_and_q(Ti_to_T0))
 
     aligned_clouds.append(pcd)

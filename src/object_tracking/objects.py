@@ -113,13 +113,10 @@ class ObjectsAccumulator:
 
         if method == "centroid":
             return np.linalg.norm(c1["centroid"] - c2["centroid"])
-
         elif method == "min":
-            # ✅ KDTree вместо O(N^2)
             tree = cKDTree(c1["points"])
             d, _ = tree.query(c2["points"])
             return d.min()
-
         else:
             raise ValueError("Unknown method")
 
@@ -139,7 +136,7 @@ class ObjectsAccumulator:
 
         frames_sorted = sorted(frame_clusters.keys())
 
-        # ✅ теперь учитываем gap
+        # The algorithm now considers the gap
         for i in range(len(frames_sorted)):
             frame1 = frames_sorted[i]
             group1 = frame_clusters[frame1]
@@ -154,9 +151,9 @@ class ObjectsAccumulator:
 
                 gap = frame2 - frame1
 
-                # ✅ ограничение по gap
+                # gap constraint
                 if gap <= 0 or gap > max_frame_gap:
-                    break  # ✅ дальше только больше gap
+                    break
 
                 group2 = frame_clusters[frame2]
 
@@ -177,11 +174,11 @@ class ObjectsAccumulator:
                 dist21 = np.atleast_1d(dist21)
                 idx21 = np.atleast_1d(idx21)
 
-                used_2 = set()  # защита many-to-one
+                used_2 = set()  # many-to-one matching prevention
 
                 for i1, (d, j2) in enumerate(zip(dist12, idx12)):
 
-                    # ✅ масштабируем threshold по gap
+                    # The threshold is adjusted based on the gap
                     if d > threshold * gap:
                         continue
 
@@ -195,7 +192,7 @@ class ObjectsAccumulator:
                     key1 = c1_ids[i1]
                     key2 = c2_ids[j2]
 
-                    # дополнительная проверка
+                    # additional check
                     if dist_method != "centroid":
                         d2 = ObjectsAccumulator.cluster_distance(c1[i1], c2[j2], dist_method)
                         if d2 > threshold * gap:
@@ -233,7 +230,6 @@ class ObjectsAccumulator:
             for key in comp:
                 cluster_to_obj[key] = obj_id
 
-        # ✅ ускорение через индекс
         index = defaultdict(list)
         for i in range(len(points)):
             key = (int(frames[i]), int(labels[i]))
@@ -283,7 +279,7 @@ class ObjectsAccumulator:
 
         logger.info(f"Objects detected: {len(components)}")
 
-        # ✅ build tracks
+        # build tracks
         self.object_tracks = {}
         for obj_id, comp in enumerate(components):
             self.object_tracks[obj_id] = sorted(
@@ -407,7 +403,7 @@ def compute_velocity(positions, frequency = 15):
 
     dt =  1 / frequency
 
-    if (positions.shape[0] < 15):
+    if (positions.shape[0] < frequency):
         return np.zeros((3)), 0.0
 
     # differences between consecutive positions

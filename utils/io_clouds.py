@@ -40,14 +40,14 @@ def build_global_cloud_static(accumulator):
     points = accumulator.points
     labels = np.asarray(accumulator.object_labels)
 
-    # mask: только НЕ динамические
+    # mask: only NOT dynamic
     static_mask = np.array([
         not accumulator.is_object_dynamic(l) for l in labels
     ])
 
     static_points = points[static_mask]
 
-    # цвет (зелёный)
+    # color (green)
     colors = np.tile([0.0, 1.0, 0.0], (len(static_points), 1))
 
     pcd = o3d.geometry.PointCloud()
@@ -65,10 +65,7 @@ def save_pcd(points, labels, path):
     # Assign colors
     pcd.colors = get_colors(labels)
 
-    # =========================
     # Save as ASCII PCD
-    # =========================
-
     o3d.io.write_point_cloud(path, pcd, write_ascii=True)
 
 def create_colored_point_cloud(points, labels):
@@ -211,11 +208,11 @@ def log_objects_min_distance(accumulator, object_id1, object_id2):
 #===========================================
 def save_full_state_to_txt(accumulator, filename = "saved_clusters.txt", object_ids=None):
     """
-    Сохраняет состояние:
+    save state:
     x y z label frame object_id
 
-    :param filename: путь к файлу
-    :param object_ids: список object_id (если None — сохраняем всё)
+    :param filename: file name
+    :param object_ids: the list of object_id to save (None — save all)
     """
 
     if len(accumulator.points) == 0:
@@ -255,7 +252,7 @@ def save_full_state_to_txt(accumulator, filename = "saved_clusters.txt", object_
 
 def load_full_state_from_txt(accumulator, filename, reset=True):
     """
-    Загружает:
+    Load:
     x y z label frame object_id
     """
 
@@ -287,16 +284,16 @@ def load_full_state_from_txt(accumulator, filename, reset=True):
 
 def save_object_clusters_to_pcd(self, filename, object_ids=None):
     """
-    Сохраняет кластеры выбранных объектов в PCD:
+    Save clusters of objects in the list [object_ids] in PCD format
     x y z rgb
 
-    Каждый кластер имеет уникальный цвет
+    every cluster has uniqe color
     """
 
     if not self.objects:
         raise RuntimeError("Call build_objects() first")
 
-    # какие объекты берем
+    # objects to save
     if object_ids is None:
         selected_objects = set(range(len(self.objects)))
     else:
@@ -306,7 +303,7 @@ def save_object_clusters_to_pcd(self, filename, object_ids=None):
     cluster_id = 0
     selected_keys = set()
 
-    # собираем кластеры
+    # collect clusters
     for obj_id, comp in enumerate(self.objects):
         if obj_id not in selected_objects:
             continue
@@ -320,11 +317,11 @@ def save_object_clusters_to_pcd(self, filename, object_ids=None):
         logger.warning("No clusters to save")
         return
 
-    # ✅ генерируем цвета
+    # generate colors
     rng = np.random.default_rng(42)
     colors = rng.integers(0, 255, size=(cluster_id, 3), dtype=np.uint8)
 
-    # ✅ сбор данных
+    # collect data
     xyz = []
     rgb = []
 
@@ -350,7 +347,7 @@ def save_object_clusters_to_pcd(self, filename, object_ids=None):
 
     n = len(xyz)
 
-    # ✅ запись PCD
+    # write pcd
     with open(filename, "w") as f:
         f.write("# .PCD v0.7 - Point Cloud Data file\n")
         f.write("VERSION 0.7\n")
@@ -371,13 +368,20 @@ def save_object_clusters_to_pcd(self, filename, object_ids=None):
 
 def save_centroids_to_txt(accumulator, filename = "saved_centroids.txt", object_ids=None):
 
+    """
+    Save clusters centroids of objects in the list [object_ids] in PCD format
+    x y z rgb
+
+    every cluster has uniqe color
+    """
+
     if not hasattr(accumulator, "clusters"):
         raise RuntimeError("Run build_objects() first.")
 
     clusters = accumulator.clusters
     components = accumulator.objects
 
-    # ✅ строим mapping cluster → object_id
+    #  create mapping cluster → object_id
     cluster_to_obj = {}
 
     for obj_id, comp in enumerate(components):
@@ -391,7 +395,7 @@ def save_centroids_to_txt(accumulator, filename = "saved_centroids.txt", object_
 
     for key, c in clusters.items():
 
-        # ✅ только те кластеры, которые попали в объекты
+        # only objects' clusters
         if key not in cluster_to_obj:
             continue
 
@@ -427,7 +431,7 @@ def save_centroids_to_txt(accumulator, filename = "saved_centroids.txt", object_
         rows[:, 5].astype(int),
     ])
 
-    # ✅ сортировка: frame → object → label
+    # sort: frame → object → label
     order = np.lexsort((data[:, 4], data[:, 5], data[:, 3]))
     data = data[order]
 

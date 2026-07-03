@@ -157,7 +157,7 @@ if __name__ == "__main__":
     parser.add_argument(
     "--positive_classes",
         type = int,
-        nargs = "+",  # ✅ принимает список
+        nargs = "+",  # gets list
         default = [30, 31, 32, 33]
     )
 

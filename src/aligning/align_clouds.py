@@ -11,7 +11,7 @@ import numpy as np
 from typing import Iterator, Tuple, Dict
 
 ##
-## ДЛЯ набора данных LOXO
+## For LOXO data set
 ##
 
 def iter_clouds_with_metadata(
@@ -101,7 +101,7 @@ output_dir = Path("./output")
 
 aligned_clouds = []
 
-T0_inv = None  # инверсия позы первого кадра
+T0_inv = None  # Pose inversion of the first frame
 
 for idx, (stem, points, meta) in enumerate(iter_clouds_with_metadata(input_dir)):
 
@@ -111,22 +111,22 @@ for idx, (stem, points, meta) in enumerate(iter_clouds_with_metadata(input_dir))
 
     xyz = points[:, :3]
 
-    # --- создать Open3D cloud ---
+    # --- create Open3D cloud ---
     pcd = o3d.geometry.PointCloud()
     pcd.points = o3d.utility.Vector3dVector(xyz)
 
-    # --- получить глобальную позу ---
+    # --- get global pose ---
     Ti = pose_to_T(meta)
 
     if idx == 0:
-        # первый кадр — он и есть начало координат
+        # the first frame is the origin
         T0_inv = np.linalg.inv(Ti)
-        pcd.paint_uniform_color([1, 0, 0])  # красный
+        pcd.paint_uniform_color([1, 0, 0])  # red
     else:
-        # привести в систему координат первого кадра
+        # to origin coord system
         Ti_to_0 = T0_inv @ Ti
         pcd.transform(Ti_to_0)
-        pcd.paint_uniform_color([0, 1, 0])  # зелёный
+        pcd.paint_uniform_color([0, 1, 0])  # green
 
     aligned_clouds.append(pcd)
 
